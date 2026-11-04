@@ -4,9 +4,13 @@ import 'package:flutter/services.dart';
 import '../app_controller.dart';
 import '../core/models.dart';
 import '../ui/common.dart';
+import '../ui/customer_identity.dart';
 import '../ui/glass_bottom_navigation.dart';
 import 'data_exchange_page.dart';
 import 'editors.dart';
+import 'product_pages.dart';
+import 'region_pages.dart';
+import 'sales_pages.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key, required this.controller});
@@ -21,7 +25,7 @@ class SettingsPage extends StatelessWidget {
         const Icon(Icons.chevron_right)]), onTap: action);
 
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('我的')),
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('设置')),
     body: ListView(padding: EdgeInsets.fromLTRB(16, 16, 16,
       AppBottomNavigation.contentBottomPadding(context)), children: [
       Padding(padding: const EdgeInsets.only(bottom: 20), child: Row(children: [
@@ -36,41 +40,28 @@ class SettingsPage extends StatelessWidget {
             items: const [DropdownMenuItem(value: 'system', child: Text('跟随系统')),
               DropdownMenuItem(value: 'light', child: Text('浅色')), DropdownMenuItem(value: 'dark', child: Text('深色'))],
             onChanged: (v) { if (v != null) performAction(context, () => controller.setPreference('theme', v)); })),
-        entry(context, Icons.language, '语言', () => information(context, '语言',
-          '当前提供简体中文界面。繁体中文、英语、日语与韩语的首发范围和翻译内容待补充。'), pending: true),
         entry(context, Icons.format_size, '字体大小', () => openPage(context, FontPage(controller: controller))),
       ]),
       Section('提醒与显示', children: [
         entry(context, Icons.notifications_outlined, '跟进提醒', () => openPage(context, NotificationSettingsPage(controller: controller))),
-        entry(context, Icons.today_outlined, '每日汇总', () => information(context, '每日汇总',
-          '每日汇总的时刻与通知内容待补充。离线应用长期未启动时，不能保证每天重新计算最新任务数量。当前未启用每日汇总排程。'), pending: true),
-        entry(context, Icons.event_available_outlined, '到期提醒', () => information(context, '到期提醒',
-          '软件授权、维护与服务到期日可以在购买记录中保存。自动任务的生成、取消和时间规则待补充，当前不会自动生成到期任务。'), pending: true),
         entry(context, Icons.visibility_outlined, '通知内容隐私', () => openPage(context, NotificationSettingsPage(controller: controller))),
       ]),
       Section('业务配置', children: [
+        entry(context,Icons.account_tree_outlined,'自定义商品分类',()=>openPage(context,ProductCategoriesPage(controller:controller))),
         entry(context, Icons.category_outlined, '业务类别', () => openPage(context, CategoriesPage(controller: controller))),
-        entry(context, Icons.contacts_outlined, '联系人资料', () => openPage(context, ContactsDirectoryPage(controller: controller))),
-        entry(context, Icons.public, '地区资料', () => information(context, '地区资料',
-          '客户表单当前手工填写省、市及可选区县。离线地区字典的覆盖范围、来源及版本待补充，当前没有自动匹配或纠正地区。'), pending: true),
+        entry(context, Icons.public, '地区资料', () => openPage(context,RegionInformationPage(controller:controller))),
         entry(context, Icons.payments_outlined, '金额与数量格式', () => information(context, '金额与数量格式',
-          '币种、数量与工时精度待补充。购买记录暂按原文保存，区分空白和0，不参与金额计算或币种转换。'), pending: true),
+          '商品参考价格保存精确十进制原文及明确币种。购买成交金额与数量独立保存原文，空白和0分开；不自动将商品单价当成购买总额，也不进行币种转换或跨币种合计。',pending:false)),
       ]),
       Section('数据与安全', children: [
+        entry(context, Icons.people_outline, '重复资料检查', () => openPage(context, CustomerReviewPage(controller: controller))),
         entry(context, Icons.table_chart_outlined, '表格与数据', () => openPage(context, DataExchangePage(controller: controller))),
-        entry(context, Icons.cloud_outlined, '完整备份与恢复', () => information(context, '完整备份与恢复',
-          '完整备份包含全部业务资料、配置和附件，计划通过系统“文件”手动保存到本机或iCloud Drive，程序自动处理默认密码。\n\n'
-          'A用户的备份不能由B用户导入。用户识别、归属校验、换机及重装恢复规则尚未确定，因此当前不生成完整备份、不提供覆盖恢复。\n\n'
-          'Excel导出不等于完整备份。不要在缺少可靠副本时卸载应用。'), pending: true),
-        entry(context, Icons.delete_outline, '回收站', () => information(context, '回收站',
-          '保留期限、关联资料删除与恢复规则待补充。为避免误删，当前没有删除客户、联系人、购买或联系的入口。取消跟进任务不会删除记录。'), pending: true),
-        entry(context, Icons.lock_outline, '安全锁', () => information(context, '安全锁',
-          '启动验证、导出验证与后台遮罩规则待补充，当前未接入应用锁。程序默认备份密码与设备认证属于不同机制。'), pending: true),
+        entry(context, Icons.delete_outline, '回收站', () => openPage(context, CustomerReviewPage(controller: controller, recycle: true))),
         entry(context, Icons.storage_outlined, '数据存储与删除', () => information(context, '数据存储与删除',
           '客户、联系人、购买、实际联系和任务保存在当前设备的SQLite资料库。应用无需注册账号，不连接开发者业务服务器。\n\n'
           'Excel文件保存到你选择的位置且不设密码；导出的副本不会随应用内修改自动更新或删除。\n\n'
           '删除应用或设备损坏可能丢失本机资料。完整备份当前尚未开放，Excel不包含附件与全部设置。Apple系统设备备份的纳入策略待确认。\n\n'
-          '删除与回收站规则尚未定稿，当前不提供一键清空。', pending: false)),
+          '客户可移入回收站并恢复，关联资料保留，不自动清理；当前不提供永久删除或一键清空。', pending: false)),
         entry(context, Icons.admin_panel_settings_outlined, '权限说明', () => information(context, '权限说明',
           '通知：只有在跟进提醒页面主动开启时才申请。拒绝权限不影响保存任务和查看待办。\n\n'
           '文件：只读取你通过系统选择器选择的Excel，并将导出文件交给你选择的保存位置；选择云盘时由系统文件服务处理传输。\n\n'
@@ -90,6 +81,13 @@ class SettingsPage extends StatelessWidget {
           '请区分Excel业务交换与完整备份；当前尚未开放的功能会显示待完善。支持作者的真实交易尚未接入。'), pending: true),
       ]),
       Section('支持与关于', children: [
+        entry(context, Icons.help_outline, '功能支持与未开放说明', () => information(context, '功能支持与未开放说明',
+          '界面语言：当前仅简体中文；地区名称提供来源中的本地与拉丁名称，不表示已完成界面翻译。\n\n'
+          '每日汇总：未启用每日汇总排程，应用长期未启动时不承诺后台持续计算。\n\n'
+          '到期自动任务：购买中可以记录授权、维护或服务到期日，但当前不会自动生成任务。\n\n'
+          '完整备份与恢复：用户归属识别、默认密码协议和覆盖恢复规则尚未确定，当前没有完整备份或覆盖恢复。Excel导出不等于完整备份，请保留可靠副本后再考虑卸载。\n\n'
+          '安全锁与附件：当前未接入应用锁、后台遮罩或附件管理，设备认证与备份密码属于不同机制。\n\n'
+          '统计：第一阶段支持现有资料分析；真实阶段漏斗、成交周期和预测准确率需结构化历史后提供。', pending: false)),
         entry(context, Icons.star_border, '给个好评', () => information(context, '给个好评',
           'ClCrm应用商店标识的归属待确认。当前不打开评价页面，避免跳转其他应用。'), pending: true),
         entry(context, Icons.volunteer_activism_outlined, '支持作者', () => information(context, '支持作者',
@@ -237,33 +235,35 @@ class _CategoriesPageState extends State<CategoriesPage> {
 }
 
 class ContactsDirectoryPage extends StatefulWidget {
-  const ContactsDirectoryPage({super.key, required this.controller});
+  const ContactsDirectoryPage({super.key, required this.controller, this.embedded = false});
   final AppController controller;
+  final bool embedded;
   @override
   State<ContactsDirectoryPage> createState() => _ContactsDirectoryPageState();
 }
 class _ContactsDirectoryPageState extends State<ContactsDirectoryPage> {
-  late Future<List<CrmRecord>> records = widget.controller.db.contactDirectory();
+  final search=TextEditingController();
+  String query = '';
+  bool primaryOnly = false;
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('联系人资料')),
-    body: FutureBuilder<List<CrmRecord>>(future: records, builder: (context,snapshot) {
-      if (snapshot.hasError) return EmptyState('联系人读取失败', action: TextButton(
-        onPressed: () => setState(() => records = widget.controller.db.contactDirectory()), child: const Text('重试')));
-      if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
-      final list = snapshot.data!;
-      return ListView(padding: const EdgeInsets.all(16), children: [
-        if (list.isEmpty) const EmptyState('请先在客户档案中添加联系人'),
-        for (final person in list) Card(child: ListTile(
-          title: Text(person.text('name').isEmpty ? person.text('phone') : person.text('name')),
-          subtitle: Text('${person.text('customer_name')}\n${person.text('phone')}'),
-          trailing: const Icon(Icons.chevron_right), onTap: () async {
-            await openPage(context, ContactEditor(controller: widget.controller,
-              customerId: person.text('customer_id'), contact: person));
-            if (mounted) setState(() => records = widget.controller.db.contactDirectory());
-          })),
-        if (list.length >= 200) const Text('当前展示最近修改的200名联系人，更多资料可从客户档案访问。'),
-      ]);
-    }));
+  void dispose(){search.dispose();super.dispose();}
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: widget.embedded ? null : AppBar(title: const Text('联系人资料')),
+    body:Column(children:[Padding(padding:const EdgeInsets.all(16),child:TextField(controller:search,
+      textInputAction: TextInputAction.search,
+      decoration:InputDecoration(labelText:'联系人、单位、电话或邮箱',prefixIcon:const Icon(Icons.search),
+        suffixIcon: IconButton(tooltip:'搜索',icon:const Icon(Icons.search),onPressed:()=>setState(()=>query=search.text.trim()))),
+      onSubmitted:(v)=>setState(()=>query=v.trim()))),
+    FilterChip(label:const Text('只看主要联系人'),selected:primaryOnly,onSelected:(v)=>setState(()=>primaryOnly=v)),
+    Expanded(child: SalesRecords(key:ValueKey('$query:$primaryOnly'),controller:widget.controller,
+      load:(offset)=>widget.controller.db.contactDirectory(query:query,offset:offset,primaryOnly:primaryOnly),
+      builder:(person)=>Card(child:ListTile(
+        title:Text('${person.text('name').isEmpty?person.text('phone'):person.text('name')}${person.flag('is_primary')?' · 主要':''}'),
+        subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(person.text('customer_name')),CustomerCountryBadge(code:person.text('customer_country_code')),
+          Text([person.text('phone'),person.text('email'),person.text('position')].where((s)=>s.isNotEmpty).join(' · ')),
+        ]),trailing:const Icon(Icons.chevron_right),onTap:()=>openPage(context,ContactEditor(
+          controller:widget.controller,customerId:person.text('customer_id'),contact:person))))))]));
 }
 
 class AboutClCrmPage extends StatefulWidget {

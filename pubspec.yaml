@@ -1,7 +1,7 @@
 name: clcrm
 description: ClCrm 离线客户档案与业务跟进应用
 publish_to: none
-version: 1.0.0+1
+version: 3.0.0+1
 
 environment:
   sdk: ^3.13.2
@@ -22,3 +22,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/clcrm.png
+    - assets/regions/google_address_2026-10-30.json

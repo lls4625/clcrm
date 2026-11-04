@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app_controller.dart';
+import '../core/countries.dart';
 import '../services/xlsx_service.dart';
 import '../ui/common.dart';
 
@@ -67,7 +68,7 @@ class _DataExchangePageState extends State<DataExchangePage> {
             child: Text(preview!.importIssues.join('\n'), style: TextStyle(color: Theme.of(context).colorScheme.error))),
           for (final row in preview!.newCustomers) ListTile(
             title: Text('第${row.line}行 · ${row.fields['name']}'),
-            subtitle: Text('${row.fields['province']} ${row.fields['city']}${row.duplicates.isEmpty ? '' : '\n同名候选：${row.duplicates.join('；')}'}'),
+            subtitle: Text('${countryLabel(row.fields['country_code']?.toString()??'')} · ${row.fields['province']} ${row.fields['city']}${row.duplicates.isEmpty ? '' : '\n同名候选：${row.duplicates.join('；')}'}'),
             trailing: row.duplicates.isEmpty ? const Icon(Icons.add_circle_outline) : Checkbox(value: row.allowDuplicate,
               onChanged: busy ? null : (v) => setState(() => row.allowDuplicate = v ?? false))),
           if (preview!.newCustomers.any((r) => r.duplicates.isNotEmpty)) const Padding(padding: EdgeInsets.all(16),

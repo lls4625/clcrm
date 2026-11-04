@@ -3,7 +3,10 @@ import 'package:flutter/material.dart';
 import 'app_controller.dart';
 import 'features/customer_pages.dart';
 import 'features/settings_page.dart';
-import 'features/task_page.dart';
+import 'features/workbench_page.dart';
+import 'features/statistics_center.dart';
+import 'features/sales_pages.dart';
+import 'core/database.dart';
 import 'ui/common.dart';
 import 'ui/glass_bottom_navigation.dart';
 
@@ -16,6 +19,16 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int tab = 0;
   bool opening = false;
+  final workbench = GlobalKey<WorkbenchPageState>();
+  final statistics = GlobalKey<StatisticsCenterPageState>();
+  void showStatistics(String section) {
+    setState(() => tab = 3);
+    if (section.isNotEmpty) statistics.currentState?.openSection(section);
+  }
+  void showTasks(ReportScope scope, ReportQuery query, String title) {
+    setState(() => tab = 0);
+    workbench.currentState?.openTasks(scope: scope, query: query, title: title);
+  }
   @override
   void initState() {
     super.initState();
@@ -57,7 +70,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
   @override
   Widget build(BuildContext context) => Scaffold(extendBody: true, body: IndexedStack(index: tab, children: [
-    TasksPage(controller: widget.controller), CustomersPage(controller: widget.controller),
+    WorkbenchPage(key: workbench, controller: widget.controller, active: tab == 0, onStatistics: showStatistics),
+    CustomersPage(controller: widget.controller, onStatistics: showStatistics),
+    OpportunitiesPage(controller: widget.controller, embedded: true, onStatistics: () => showStatistics('deals')),
+    StatisticsCenterPage(key: statistics, controller: widget.controller, active: tab == 3, onTasks: showTasks),
     SettingsPage(controller: widget.controller),
   ]), bottomNavigationBar: MediaQuery.viewInsetsOf(context).bottom > 0 ? null : AppBottomNavigation(
     selectedIndex: tab,

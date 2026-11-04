@@ -1,9 +1,16 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
+
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'models.dart';
+import 'countries.dart';
+
+part 'database_catalog.dart';
+part 'database_sales.dart';
+part 'database_reporting.dart';
 
 class CrmDatabase {
   Database? _db;
@@ -12,7 +19,7 @@ class CrmDatabase {
   Future<void> open() async {
     if (_db != null) return;
     _db = await openDatabase(p.join(await getDatabasesPath(), 'clcrm.sqlite3'),
-      version: 1,
+      version: 4,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -86,6 +93,14 @@ class CrmDatabase {
           await db.insert('categories', {'id': entry.$1, 'name': entry.$2,
             'kind': entry.$1, 'created_at': now, 'updated_at': now});
         }
+        await _upgradeCatalog(db);
+        await _upgradeAddressHistory(db);
+        await _upgradeSales(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) await _upgradeCatalog(db);
+        if (oldVersion < 3) await _upgradeAddressHistory(db);
+        if (oldVersion < 4) await _upgradeSales(db);
       },
       onDowngrade: (db, oldVersion, newVersion) async {
         throw const UserFacingError('资料库来自较新版本，请使用对应版本的 ClCrm 打开');
@@ -132,10 +147,16 @@ class CrmDatabase {
     });
   }
 
-  Future<List<CrmRecord>> contactDirectory() async => (await connection.rawQuery('''
-    SELECT p.*,c.name customer_name FROM contacts p JOIN customers c ON c.id=p.customer_id
-    WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL ORDER BY p.updated_at DESC,p.id LIMIT 200'''))
+  Future<List<CrmRecord>> contactDirectory({String query = '', int offset = 0, bool primaryOnly = false}) async {
+    final q='%${query.trim().replaceAll('\\','\\\\').replaceAll('%','\\%').replaceAll('_','\\_')}%';
+    return (await connection.rawQuery('''
+    SELECT p.*,c.name customer_name,c.country_code customer_country_code FROM contacts p JOIN customers c ON c.id=p.customer_id
+    WHERE p.deleted_at IS NULL AND c.deleted_at IS NULL
+    ${primaryOnly ? 'AND p.is_primary=1' : ''}
+    AND (p.name LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\' OR p.phone LIKE ? ESCAPE '\\' OR p.email LIKE ? ESCAPE '\\')
+    ORDER BY p.updated_at DESC,p.id LIMIT 101 OFFSET ?''',[q,q,q,q,offset]))
     .map(CrmRecord.new).toList();
+  }
 
   Future<List<String>> purchaseNames(String? categoryId) async => (await connection.query('purchases',
     columns: ['item_name'], distinct: true, where: 'deleted_at IS NULL${categoryId == null ? '' : ' AND category_id=?'}',
@@ -146,9 +167,10 @@ class CrmDatabase {
     if (rows.isEmpty || rows.length > 1000) throw const UserFacingError('当前单批新增客户需为1–1000行');
     await connection.transaction((tx) async {
       for (final values in rows) {
-        for (final key in ['name','province','city']) {
-          if ((values[key]?.toString() ?? '').trim().isEmpty) throw const UserFacingError('客户名称、省、市不能为空');
+        for (final key in ['name']) {
+          if ((values[key]?.toString() ?? '').trim().isEmpty) throw const UserFacingError('客户名称不能为空');
         }
+        await checkCustomerRegion(tx, values);
         final name = (values['name'] as String).trim();
         final matches = await tx.query('customers', columns: ['id'],
           where: 'name_key=? AND deleted_at IS NULL', whereArgs: [nameKey(name)], limit: 1);
@@ -157,8 +179,9 @@ class CrmDatabase {
         }
         final id = newId();
         await tx.insert('customers', {..._newRow(id), 'customer_no': id, 'name_key': nameKey(name),
-          for (final key in ['name','province','city','district','address','short_name','source','note'])
-            key: (values[key]?.toString() ?? '').trim()});
+          for (final key in ['name','province','city','district','address','short_name','source','note','country_code','postal_code'])
+            key: (values[key]?.toString() ?? '').trim(),
+          'party_type': values['party_type'] ?? 'unspecified'});
       }
       await _event(tx, 'xlsx_customer_import', null, 'Excel整批新增${rows.length}个客户');
     });
@@ -196,16 +219,18 @@ class CrmDatabase {
   }
 
   Future<String> saveCustomer(DataRow values, Set<String> categoryIds, {CrmRecord? existing}) async {
-    for (final key in ['name', 'province', 'city']) {
+    for (final key in ['name']) {
       if ((values[key]?.toString() ?? '').trim().isEmpty) {
-        throw const UserFacingError('客户名称、省及市不能为空');
+        throw const UserFacingError('客户名称不能为空');
       }
     }
     return connection.transaction((tx) async {
+      await checkCustomerRegion(tx, values);
       final id = existing?.id ?? newId();
       final fields = {for (final key in ['name', 'province', 'city', 'district',
-        'address', 'short_name', 'source', 'note']) key: (values[key]?.toString() ?? '').trim()};
-      final row = <String, Object?>{...fields, 'name_key': nameKey(fields['name']!)};
+        'address', 'short_name', 'source', 'note', 'country_code', 'postal_code']) key: (values[key]?.toString() ?? '').trim()};
+      final row = <String, Object?>{...fields, 'name_key': nameKey(fields['name']!),
+        'party_type': values['party_type'] ?? 'unspecified', 'region_id': values['region_id']};
       if (existing == null) {
         // The full random identifier is stable; no unconfirmed sequential number policy.
         await tx.insert('customers', {..._newRow(id), ...row, 'customer_no': id});
@@ -217,6 +242,13 @@ class CrmDatabase {
         if (existing.text('name') != fields['name']) {
           await tx.insert('customer_aliases', {'id': newId(), 'customer_id': id,
             'name': existing.text('name'), 'recorded_at': utcNow()});
+        }
+        if(current.single['country_code']!=fields['country_code']) {
+          await tx.insert('customer_address_history',{'id':newId(),'customer_id':id,
+            'changed_at':utcNow(),'snapshot_json':jsonEncode({
+              for(final key in ['country_code','region_id','province','city','district','address','postal_code'])
+                key:current.single[key],
+            })});
         }
         await tx.update('customers', {...row, 'updated_at': utcNow(),
           'record_version': existing.integer('record_version') + 1}, where: 'id = ?', whereArgs: [id]);
@@ -252,6 +284,13 @@ class CrmDatabase {
     final name = values['name']?.toString().trim() ?? '';
     final phone = values['phone']?.toString().trim() ?? '';
     if (name.isEmpty && phone.isEmpty) throw const UserFacingError('姓名、电话至少填写一项');
+    final email = values['email']?.toString().trim() ?? '';
+    if (email.isNotEmpty && !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      throw const UserFacingError('邮箱格式不正确');
+    }
+    if (!countryProfiles.any((p) => p.code == (values['phone_region'] ?? ''))) {
+      throw const UserFacingError('电话号码地区无效');
+    }
     await connection.transaction((tx) async {
       await _checkCustomer(tx, customerId);
       if (values['is_primary'] == 1) {
@@ -262,7 +301,9 @@ class CrmDatabase {
       final id = existing?.id ?? newId();
       final row = <String, Object?>{'customer_id': customerId, 'name': name, 'phone': phone,
         'phone_key': phoneKey(phone), 'position': values['position'] ?? '',
-        'wechat': values['wechat'] ?? '', 'is_primary': values['is_primary'] == 1 ? 1 : 0};
+        'wechat': values['wechat'] ?? '', 'is_primary': values['is_primary'] == 1 ? 1 : 0,
+        'email': email, 'note': values['note'] ?? '',
+        'phone_region': values['phone_region'] ?? '', 'extension': values['extension'] ?? ''};
       if (existing == null) {
         await tx.insert('contacts', {..._newRow(id), ...row});
       } else {
@@ -276,10 +317,11 @@ class CrmDatabase {
     });
   }
 
-  Future<List<String>> regionOptions(String field, {String province = '', String city = ''}) async {
+  Future<List<String>> regionOptions(String field, {String province = '', String city = '', String? countryCode}) async {
     if (!{'province','city','district'}.contains(field)) throw const UserFacingError('无效地区层级');
     final where = <String>['deleted_at IS NULL', "$field != ''"];
     final args = <Object?>[];
+    if (countryCode != null) { where.add('country_code=?'); args.add(countryCode); }
     if (province.isNotEmpty) { where.add('province=?'); args.add(province); }
     if (city.isNotEmpty) { where.add('city=?'); args.add(city); }
     return (await connection.query('customers', columns: [field], distinct: true,
@@ -288,9 +330,23 @@ class CrmDatabase {
   }
 
   Future<PageResult> customers({String query = '', String? categoryId,
-    String province = '', String city = '', String district = '', int offset = 0, int limit = 40}) async {
+    String province = '', String city = '', String district = '', String? countryCode,
+    String? partyType, String? regionId, bool unresolved = false, int offset = 0, int limit = 40, String sort = 'updated'}) async {
+    const sorts = {'updated':'a.updated_at DESC,a.id', 'name':'a.name_key,a.id',
+      'created':'a.created_at DESC,a.id', 'last_contact':'last_contact IS NOT NULL,last_contact,a.id',
+      'next_contact':'next_contact IS NULL,next_contact,a.id'};
+    if (!sorts.containsKey(sort)) throw const UserFacingError('客户排序条件无效');
     final args = <Object?>[];
     final where = <String>['a.deleted_at IS NULL'];
+    if (countryCode != null) { where.add('a.country_code=?'); args.add(countryCode); }
+    if (partyType != null) { where.add('a.party_type=?'); args.add(partyType); }
+    if (unresolved) where.add("(a.country_code='' OR (a.country_code<>'SG' AND a.region_id IS NULL))");
+    if (regionId != null) {
+      where.add('''a.region_id IN (WITH RECURSIVE branch(id) AS (
+        SELECT id FROM regions WHERE id=? UNION ALL
+        SELECT r.id FROM regions r JOIN branch b ON r.parent_id=b.id) SELECT id FROM branch)''');
+      args.add(regionId);
+    }
     if (query.trim().isNotEmpty) {
       final q = '%${query.trim().replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%';
       final phone = '%${phoneKey(query).replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%';
@@ -309,9 +365,10 @@ class CrmDatabase {
     if (district.isNotEmpty) { where.add('a.district = ?'); args.add(district); }
     final rows = await connection.rawQuery('''SELECT a.*,
       (SELECT name FROM contacts c WHERE c.customer_id=a.id AND c.is_primary=1 AND c.deleted_at IS NULL LIMIT 1) primary_name,
+      (SELECT GROUP_CONCAT(tag,' · ') FROM customer_tags ct WHERE ct.customer_id=a.id) tag_labels,
       (SELECT MAX(occurred_at) FROM interactions i WHERE i.customer_id=a.id AND i.deleted_at IS NULL) last_contact,
       (SELECT MIN(planned_at) FROM tasks t WHERE t.customer_id=a.id AND t.status='pending' AND t.deleted_at IS NULL) next_contact
-      FROM customers a WHERE ${where.join(' AND ')} ORDER BY a.updated_at DESC,a.id LIMIT ? OFFSET ?''',
+      FROM customers a WHERE ${where.join(' AND ')} ORDER BY ${sorts[sort]} LIMIT ? OFFSET ?''',
       [...args, limit + 1, offset]);
     return PageResult(rows.take(limit).map(CrmRecord.new).toList(), rows.length > limit);
   }
@@ -328,28 +385,53 @@ class CrmDatabase {
     const ordering = {'contacts': 'is_primary DESC,created_at', 'purchases': 'purchased_on DESC,created_at DESC',
       'interactions': 'occurred_at DESC,created_at DESC', 'tasks': 'planned_at,created_at'};
     if (!ordering.containsKey(table)) throw const UserFacingError('不支持的资料类型');
+    if (await customer(customerId) == null) return [];
     return (await connection.query(table, where: 'customer_id = ? AND deleted_at IS NULL',
       whereArgs: [customerId], orderBy: ordering[table], limit: 200)).map(CrmRecord.new).toList();
   }
 
-  Future<void> savePurchase(String customerId, DataRow values, DataRow details) async {
+  Future<void> savePurchase(String customerId, DataRow values, DataRow details, {CrmRecord? existing, bool refreshProductSnapshot = false}) async {
     for (final key in ['purchased_on', 'category_id', 'item_name', 'content']) {
       if ((values[key]?.toString() ?? '').trim().isEmpty) throw const UserFacingError('请补全购买必填资料');
     }
+    final purchaseDate = values['purchased_on'].toString();
+    final parsedDate = DateTime.tryParse(purchaseDate);
+    if (parsedDate == null || dateLabel(parsedDate) != purchaseDate) throw const UserFacingError('购买日期无效');
     final status = values['status']?.toString() ?? '';
     if (!purchaseStates.containsKey(status)) throw const UserFacingError('购买状态无效');
     await connection.transaction((tx) async {
       await _checkCustomer(tx, customerId);
       await _checkContact(tx, customerId, values['contact_id'] as String?);
-      final category = await tx.query('categories', where: 'id = ? AND enabled=1', whereArgs: [values['category_id']]);
-      if (category.isEmpty) throw const UserFacingError('业务类别不存在或已停用');
-      final row = {..._newRow(), 'customer_id': customerId,
+      final category = await tx.query('categories', where: 'id = ?', whereArgs: [values['category_id']]);
+      if (category.isEmpty || (category.single['enabled'] != 1 && existing?.text('category_id') != values['category_id'])) throw const UserFacingError('业务类别不存在或已停用');
+      final productId = values['product_id'] as String?;
+      String productCode = '';
+      if (existing != null && productId == existing.values['product_id'] && !refreshProductSnapshot) {
+        productCode = existing.text('product_code');
+      } else if (productId != null) {
+        final found = await tx.query('products', where: 'id=? AND enabled=1 AND deleted_at IS NULL', whereArgs: [productId]);
+        if (found.isEmpty) throw const UserFacingError('商品不存在或已停用，请重新选择');
+        productCode = found.single['code'] as String;
+      }
+      if (!currencyCodes.contains(values['currency_code'] ?? '')) throw const UserFacingError('币种无效');
+      final row = <String,Object?>{'customer_id': customerId,
+        'product_id': productId, 'product_code': productCode, 'currency_code': values['currency_code'] ?? '',
         for (final key in ['contact_id', 'category_id', 'purchased_on', 'item_name', 'content', 'status',
           'specification', 'quantity_text', 'unit', 'amount_text', 'contract_no', 'delivery_status', 'note'])
           key: values[key] ?? (key == 'contact_id' ? null : ''),
         'details_json': jsonEncode(details)};
-      await tx.insert('purchases', row);
-      await _event(tx, 'purchase_create', row['id'] as String, '新增购买记录');
+      final id = existing?.id ?? newId();
+      if (existing == null) {
+        await tx.insert('purchases', {..._newRow(id), ...row});
+      } else {
+        final changed = await tx.update('purchases', {...row, 'updated_at':utcNow(),
+          'record_version':existing.integer('record_version')+1},
+          where:'id=? AND customer_id=? AND deleted_at IS NULL AND record_version=?',
+          whereArgs:[id,customerId,existing.integer('record_version')]);
+        if (changed != 1) throw const UserFacingError('购买记录已变化，请重新打开后编辑');
+      }
+      await _event(tx, existing == null ? 'purchase_create' : 'purchase_update', id,
+        existing == null ? '新增购买记录' : '修改购买记录，保留建档时间及商品历史快照');
     });
   }
 
@@ -398,7 +480,7 @@ class CrmDatabase {
     });
   }
 
-  Future<List<CrmRecord>> tasks({String state = 'pending', int limit = 200, String? window}) async {
+  Future<List<CrmRecord>> tasks({String state = 'pending', int limit = 200, String? window, int offset = 0, String query = ''}) async {
     final now = DateTime.now();
     final args = <Object?>[state];
     String range = '';
@@ -410,21 +492,38 @@ class CrmDatabase {
     } else if (window == 'overdue') {
       range = ' AND t.planned_at<?'; args.add(utcText(now));
     }
-    args.add(limit);
-    return (await connection.rawQuery('''SELECT t.*,c.name customer_name,
+    if (query.trim().isNotEmpty) {
+      range += " AND (t.title LIKE ? ESCAPE '\\' OR c.name LIKE ? ESCAPE '\\' OR p.name LIKE ? ESCAPE '\\')";
+      final q = _salesLike(query);
+      args.addAll([q,q,q]);
+    }
+    args.addAll([limit,offset]);
+    final order = state == 'pending' ? 't.planned_at,t.id' : 't.updated_at DESC,t.id';
+    return (await connection.rawQuery('''SELECT t.*,c.name customer_name,c.country_code customer_country_code,
       p.name contact_name FROM tasks t JOIN customers c ON c.id=t.customer_id
       LEFT JOIN contacts p ON p.id=t.contact_id WHERE t.deleted_at IS NULL
-      AND c.deleted_at IS NULL AND t.status=?$range ORDER BY t.planned_at,t.id LIMIT ?''', args))
+      AND c.deleted_at IS NULL AND t.status=?$range ORDER BY $order LIMIT ? OFFSET ?''', args))
       .map(CrmRecord.new).toList();
   }
 
   Future<CrmRecord?> task(String id) async {
-    final rows = await connection.query('tasks', where: 'id=? AND deleted_at IS NULL', whereArgs: [id]);
+    final rows = await connection.rawQuery('''SELECT t.* FROM tasks t JOIN customers c ON c.id=t.customer_id
+      WHERE t.id=? AND t.deleted_at IS NULL AND c.deleted_at IS NULL''', [id]);
     return rows.isEmpty ? null : CrmRecord(rows.single);
   }
 
+  Future<List<CrmRecord>> taskChanges(String taskId, {int offset = 0}) async =>
+    (await connection.rawQuery('''SELECT h.* FROM task_changes h JOIN tasks t ON t.id=h.task_id
+      JOIN customers c ON c.id=t.customer_id WHERE h.task_id=? AND t.deleted_at IS NULL
+      AND c.deleted_at IS NULL ORDER BY h.changed_at DESC,h.id LIMIT 101 OFFSET ?''',
+      [taskId,offset])).map(CrmRecord.new).toList();
+
   Future<void> rescheduleTask(CrmRecord task, DateTime date, String reason) async {
+    if (reason.trim().isEmpty) throw const UserFacingError('请填写改期原因');
+    if (!date.isAfter(DateTime.now())) throw const UserFacingError('改期时间须晚于当前时间');
+    if (utcText(date) == task.text('planned_at')) throw const UserFacingError('请选择不同的计划时间');
     await connection.transaction((tx) async {
+      await _checkCustomer(tx, task.text('customer_id'));
       final changed = await tx.rawUpdate('''UPDATE tasks SET planned_at=?,updated_at=?,record_version=record_version+1
         WHERE id=? AND status='pending' AND deleted_at IS NULL AND record_version=?''',
         [utcText(date), utcNow(), task.id, task.integer('record_version')]);
@@ -438,9 +537,10 @@ class CrmDatabase {
 
   Future<void> cancelTask(CrmRecord task) async {
     await connection.transaction((tx) async {
+      await _checkCustomer(tx, task.text('customer_id'));
       final changed = await tx.rawUpdate('''UPDATE tasks SET status='canceled',canceled_at=?,updated_at=?,
-        record_version=record_version+1 WHERE id=? AND status='pending' AND deleted_at IS NULL''',
-        [utcNow(), utcNow(), task.id]);
+        record_version=record_version+1 WHERE id=? AND status='pending' AND deleted_at IS NULL AND record_version=?''',
+        [utcNow(), utcNow(), task.id, task.integer('record_version')]);
       if (changed != 1) throw const UserFacingError('任务已处理');
       await _event(tx, 'task_cancel', task.id, '取消跟进任务');
     });
@@ -476,12 +576,18 @@ class CrmDatabase {
 
   Future<Map<String, List<DataRow>>> exportSnapshot() => connection.transaction((tx) async {
     const tables = ['customers', 'contacts', 'categories', 'customer_categories',
-      'purchases', 'interactions', 'tasks', 'customer_aliases', 'task_changes'];
+      'purchases', 'interactions', 'tasks', 'customer_aliases', 'task_changes', 'products', 'product_categories',
+      'customer_address_history', 'opportunities', 'customer_tags', 'customer_segments'];
     var total = 0;
     for (final table in tables) {
       total += Sqflite.firstIntValue(await tx.rawQuery('SELECT COUNT(*) FROM $table')) ?? 0;
     }
     if (total > 10000) throw const UserFacingError('当前Excel导出总行数上限为10000，批量导出方案待完善');
-    return {for (final table in tables) table: await tx.query(table)};
+    final regions=await tx.rawQuery('''WITH RECURSIVE used(id) AS (
+      SELECT region_id FROM customers WHERE region_id IS NOT NULL UNION
+      SELECT r.parent_id FROM regions r JOIN used u ON r.id=u.id WHERE r.parent_id IS NOT NULL)
+      SELECT * FROM regions WHERE id IN (SELECT id FROM used) ORDER BY depth,id''');
+    if(total+regions.length>10000)throw const UserFacingError('当前Excel导出含引用地区资料最多10000行');
+    return {for (final table in tables) table: await tx.query(table),'regions':regions};
   });
 }
