@@ -1,0 +1,1723 @@
+{
+  "sheets": {
+    "customers": "客户",
+    "contacts": "联系人",
+    "categories": "业务类别",
+    "customer_categories": "客户类别关联",
+    "purchases": "购买记录",
+    "interactions": "联系记录",
+    "tasks": "跟进任务",
+    "customer_aliases": "客户曾用名",
+    "task_changes": "任务改期历史",
+    "products": "商品资料",
+    "product_categories": "商品分类",
+    "regions": "引用地区资料",
+    "customer_address_history": "地址变更历史",
+    "opportunities": "销售商机",
+    "customer_tags": "客户标签",
+    "customer_segments": "保存的客户分群",
+    "custom_field_definitions": "自定义字段定义",
+    "purchase_expiry_plans": "到期跟进关联",
+    "purchase_renewals": "续期记录"
+  },
+  "columns": {
+    "customers": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "customer_no",
+        "客户编号"
+      ],
+      [
+        "name",
+        "客户名称"
+      ],
+      [
+        "province",
+        "省"
+      ],
+      [
+        "city",
+        "市"
+      ],
+      [
+        "district",
+        "区县"
+      ],
+      [
+        "address",
+        "详细地址"
+      ],
+      [
+        "short_name",
+        "简称"
+      ],
+      [
+        "source",
+        "来源"
+      ],
+      [
+        "note",
+        "备注"
+      ],
+      [
+        "party_type",
+        "客户类型代码"
+      ],
+      [
+        "country_code",
+        "国家地区代码"
+      ],
+      [
+        "postal_code",
+        "邮政编码"
+      ],
+      [
+        "region_id",
+        "标准地区ID"
+      ],
+      [
+        "lifecycle",
+        "生命周期代码"
+      ],
+      [
+        "followup_days",
+        "跟进周期天数"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ],
+      [
+        "updated_at",
+        "修改时间UTC"
+      ],
+      [
+        "record_version",
+        "记录版本"
+      ],
+      [
+        "deleted_at",
+        "删除时间UTC"
+      ],
+      [
+        "custom_values_json",
+        "自定义字段值JSON"
+      ]
+    ],
+    "contacts": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "customer_id",
+        "所属客户ID"
+      ],
+      [
+        "name",
+        "姓名"
+      ],
+      [
+        "phone",
+        "电话"
+      ],
+      [
+        "position",
+        "职务"
+      ],
+      [
+        "wechat",
+        "微信"
+      ],
+      [
+        "is_primary",
+        "主要联系人标记"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ],
+      [
+        "updated_at",
+        "修改时间UTC"
+      ],
+      [
+        "email",
+        "邮箱"
+      ],
+      [
+        "note",
+        "备注"
+      ],
+      [
+        "phone_region",
+        "电话号码地区代码"
+      ],
+      [
+        "extension",
+        "分机"
+      ],
+      [
+        "record_version",
+        "记录版本"
+      ],
+      [
+        "deleted_at",
+        "删除时间UTC"
+      ],
+      [
+        "custom_values_json",
+        "自定义字段值JSON"
+      ]
+    ],
+    "categories": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "name",
+        "类别名称"
+      ],
+      [
+        "kind",
+        "固定类型"
+      ],
+      [
+        "enabled",
+        "启用标记"
+      ],
+      [
+        "sort_order",
+        "排序"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ],
+      [
+        "updated_at",
+        "修改时间UTC"
+      ],
+      [
+        "record_version",
+        "记录版本"
+      ],
+      [
+        "deleted_at",
+        "删除时间UTC"
+      ]
+    ],
+    "customer_categories": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "customer_id",
+        "客户ID"
+      ],
+      [
+        "category_id",
+        "类别ID"
+      ]
+    ],
+    "purchases": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "customer_id",
+        "客户ID"
+      ],
+      [
+        "contact_id",
+        "联系人ID"
+      ],
+      [
+        "category_id",
+        "类别ID"
+      ],
+      [
+        "purchased_on",
+        "购买日期"
+      ],
+      [
+        "item_name",
+        "商品或服务名称"
+      ],
+      [
+        "content",
+        "购买内容"
+      ],
+      [
+        "status",
+        "购买状态代码"
+      ],
+      [
+        "specification",
+        "规格型号"
+      ],
+      [
+        "quantity_text",
+        "数量原文"
+      ],
+      [
+        "unit",
+        "单位"
+      ],
+      [
+        "amount_text",
+        "金额原文"
+      ],
+      [
+        "contract_no",
+        "合同编号"
+      ],
+      [
+        "delivery_status",
+        "交付情况"
+      ],
+      [
+        "note",
+        "备注"
+      ],
+      [
+        "details_json",
+        "分类补充字段JSON"
+      ],
+      [
+        "product_id",
+        "商品ID"
+      ],
+      [
+        "product_code",
+        "商品编码快照"
+      ],
+      [
+        "currency_code",
+        "币种代码"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ],
+      [
+        "updated_at",
+        "修改时间UTC"
+      ],
+      [
+        "record_version",
+        "记录版本"
+      ],
+      [
+        "deleted_at",
+        "删除时间UTC"
+      ]
+    ],
+    "interactions": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "customer_id",
+        "客户ID"
+      ],
+      [
+        "contact_id",
+        "联系人ID"
+      ],
+      [
+        "occurred_at",
+        "实际联系时间UTC"
+      ],
+      [
+        "method",
+        "联系方法"
+      ],
+      [
+        "content",
+        "联系内容"
+      ],
+      [
+        "source_task_id",
+        "完成来源任务ID"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ],
+      [
+        "updated_at",
+        "修改时间UTC"
+      ],
+      [
+        "record_version",
+        "记录版本"
+      ],
+      [
+        "deleted_at",
+        "删除时间UTC"
+      ]
+    ],
+    "tasks": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "customer_id",
+        "客户ID"
+      ],
+      [
+        "contact_id",
+        "联系人ID"
+      ],
+      [
+        "title",
+        "跟进事项"
+      ],
+      [
+        "planned_at",
+        "计划时间UTC"
+      ],
+      [
+        "status",
+        "任务状态代码"
+      ],
+      [
+        "completed_at",
+        "完成时间UTC"
+      ],
+      [
+        "canceled_at",
+        "取消时间UTC"
+      ],
+      [
+        "source_interaction_id",
+        "来源联系ID"
+      ],
+      [
+        "result_interaction_id",
+        "完成结果联系ID"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ],
+      [
+        "updated_at",
+        "修改时间UTC"
+      ],
+      [
+        "record_version",
+        "记录版本"
+      ],
+      [
+        "deleted_at",
+        "删除时间UTC"
+      ]
+    ],
+    "customer_aliases": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "customer_id",
+        "客户ID"
+      ],
+      [
+        "name",
+        "曾用名"
+      ],
+      [
+        "recorded_at",
+        "记录时间UTC"
+      ]
+    ],
+    "task_changes": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "task_id",
+        "任务ID"
+      ],
+      [
+        "old_planned_at",
+        "原计划时间UTC"
+      ],
+      [
+        "new_planned_at",
+        "新计划时间UTC"
+      ],
+      [
+        "changed_at",
+        "改期时间UTC"
+      ],
+      [
+        "reason",
+        "改期原因"
+      ]
+    ],
+    "products": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "code",
+        "商品编码"
+      ],
+      [
+        "name",
+        "商品名称"
+      ],
+      [
+        "product_type",
+        "商品类型代码"
+      ],
+      [
+        "product_category_id",
+        "商品分类ID"
+      ],
+      [
+        "business_category_id",
+        "默认业务类别ID"
+      ],
+      [
+        "specification",
+        "规格型号"
+      ],
+      [
+        "unit",
+        "默认计量单位"
+      ],
+      [
+        "price_text",
+        "参考价格原文"
+      ],
+      [
+        "currency_code",
+        "币种代码"
+      ],
+      [
+        "note",
+        "备注"
+      ],
+      [
+        "enabled",
+        "启用标记"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ],
+      [
+        "updated_at",
+        "修改时间UTC"
+      ],
+      [
+        "record_version",
+        "记录版本"
+      ],
+      [
+        "deleted_at",
+        "删除时间UTC"
+      ],
+      [
+        "custom_values_json",
+        "自定义字段值JSON"
+      ]
+    ],
+    "product_categories": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "parent_id",
+        "上级分类ID"
+      ],
+      [
+        "name",
+        "分类名称"
+      ],
+      [
+        "sort_order",
+        "排序"
+      ],
+      [
+        "enabled",
+        "启用标记"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ],
+      [
+        "updated_at",
+        "修改时间UTC"
+      ],
+      [
+        "record_version",
+        "记录版本"
+      ],
+      [
+        "deleted_at",
+        "删除时间UTC"
+      ]
+    ],
+    "regions": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "标准地区ID"
+      ],
+      [
+        "country_code",
+        "国家地区代码"
+      ],
+      [
+        "parent_id",
+        "上级地区ID"
+      ],
+      [
+        "name",
+        "本地名称"
+      ],
+      [
+        "latin_name",
+        "拉丁名称"
+      ],
+      [
+        "source_key",
+        "来源标识"
+      ],
+      [
+        "depth",
+        "数据层级"
+      ],
+      [
+        "dataset_version",
+        "数据版本"
+      ]
+    ],
+    "customer_address_history": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "customer_id",
+        "客户ID"
+      ],
+      [
+        "changed_at",
+        "变更时间UTC"
+      ],
+      [
+        "snapshot_json",
+        "原地址快照JSON"
+      ]
+    ],
+    "opportunities": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "customer_id",
+        "客户ID"
+      ],
+      [
+        "title",
+        "商机名称"
+      ],
+      [
+        "stage",
+        "销售阶段代码"
+      ],
+      [
+        "amount_minor",
+        "预计金额百分之一单位整数"
+      ],
+      [
+        "currency_code",
+        "币种代码"
+      ],
+      [
+        "probability",
+        "赢单概率百分数"
+      ],
+      [
+        "expected_on",
+        "预计成交日期"
+      ],
+      [
+        "loss_reason",
+        "输单原因"
+      ],
+      [
+        "note",
+        "备注"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ],
+      [
+        "updated_at",
+        "修改时间UTC"
+      ],
+      [
+        "deleted_at",
+        "删除时间UTC"
+      ],
+      [
+        "record_version",
+        "记录版本"
+      ]
+    ],
+    "customer_tags": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "customer_id",
+        "客户ID"
+      ],
+      [
+        "tag",
+        "标签"
+      ]
+    ],
+    "customer_segments": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "name",
+        "分群名称"
+      ],
+      [
+        "rule_json",
+        "筛选条件JSON"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ]
+    ],
+    "custom_field_definitions": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "entity_type",
+        "所属实体类型代码"
+      ],
+      [
+        "value_type",
+        "字段值类型代码"
+      ],
+      [
+        "default_locale",
+        "默认标签语言代码"
+      ],
+      [
+        "labels_json",
+        "多语言字段标签JSON"
+      ],
+      [
+        "enabled",
+        "启用标记"
+      ],
+      [
+        "sort_order",
+        "排序"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ],
+      [
+        "updated_at",
+        "修改时间UTC"
+      ],
+      [
+        "record_version",
+        "记录版本"
+      ]
+    ],
+    "purchase_expiry_plans": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "purchase_id",
+        "购买记录ID"
+      ],
+      [
+        "task_id",
+        "任务ID"
+      ],
+      [
+        "kind",
+        "期限类型代码"
+      ],
+      [
+        "expires_on",
+        "原到期日期"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ]
+    ],
+    "purchase_renewals": [
+      [
+        "__null_fields",
+        "空值字段JSON"
+      ],
+      [
+        "id",
+        "内部ID"
+      ],
+      [
+        "purchase_id",
+        "购买记录ID"
+      ],
+      [
+        "kind",
+        "期限类型代码"
+      ],
+      [
+        "previous_expires_on",
+        "原到期日期"
+      ],
+      [
+        "new_expires_on",
+        "新到期日期"
+      ],
+      [
+        "effective_on",
+        "续期实际日期"
+      ],
+      [
+        "note",
+        "备注"
+      ],
+      [
+        "created_at",
+        "创建时间UTC"
+      ],
+      [
+        "purchase_version_before",
+        "来源购买版本"
+      ]
+    ]
+  },
+  "translations": {
+    "客户": [
+      "客户",
+      "客戶",
+      "Customers",
+      "顧客",
+      "고객"
+    ],
+    "联系人": [
+      "联系人",
+      "聯絡人",
+      "Contacts",
+      "連絡先",
+      "연락처"
+    ],
+    "业务类别": [
+      "业务类别",
+      "業務類別",
+      "Business categories",
+      "業務カテゴリ",
+      "업무 분류"
+    ],
+    "客户类别关联": [
+      "客户类别关联",
+      "客戶類別關聯",
+      "Customer categories",
+      "顧客カテゴリ関連",
+      "고객 분류 연결"
+    ],
+    "购买记录": [
+      "购买记录",
+      "購買記錄",
+      "Purchases",
+      "購入履歴",
+      "구매 기록"
+    ],
+    "联系记录": [
+      "联系记录",
+      "聯絡記錄",
+      "Interactions",
+      "連絡履歴",
+      "연락 기록"
+    ],
+    "跟进任务": [
+      "跟进任务",
+      "跟進任務",
+      "Follow-up tasks",
+      "フォローアップタスク",
+      "후속 작업"
+    ],
+    "客户曾用名": [
+      "客户曾用名",
+      "客戶曾用名",
+      "Customer aliases",
+      "顧客の旧称",
+      "고객 이전 이름"
+    ],
+    "任务改期历史": [
+      "任务改期历史",
+      "任務改期歷史",
+      "Task rescheduling",
+      "タスク日程変更履歴",
+      "작업 일정 변경 이력"
+    ],
+    "商品资料": [
+      "商品资料",
+      "商品資料",
+      "Products",
+      "商品情報",
+      "상품 정보"
+    ],
+    "商品分类": [
+      "商品分类",
+      "商品分類",
+      "Product categories",
+      "商品カテゴリ",
+      "상품 분류"
+    ],
+    "引用地区资料": [
+      "引用地区资料",
+      "引用地區資料",
+      "Referenced regions",
+      "参照地域情報",
+      "참조 지역 정보"
+    ],
+    "地址变更历史": [
+      "地址变更历史",
+      "地址變更歷史",
+      "Address history",
+      "住所変更履歴",
+      "주소 변경 이력"
+    ],
+    "销售商机": [
+      "销售商机",
+      "銷售商機",
+      "Opportunities",
+      "商談",
+      "영업 기회"
+    ],
+    "客户标签": [
+      "客户标签",
+      "客戶標籤",
+      "Customer tags",
+      "顧客タグ",
+      "고객 태그"
+    ],
+    "保存的客户分群": [
+      "保存的客户分群",
+      "儲存的客戶分群",
+      "Saved customer segments",
+      "保存済み顧客セグメント",
+      "저장된 고객 세그먼트"
+    ],
+    "内部ID": [
+      "内部ID",
+      "內部ID",
+      "Internal ID",
+      "内部ID",
+      "내부 ID"
+    ],
+    "客户编号": [
+      "客户编号",
+      "客戶編號",
+      "Customer number",
+      "顧客番号",
+      "고객 번호"
+    ],
+    "客户名称": [
+      "客户名称",
+      "客戶名稱",
+      "Customer name",
+      "顧客名",
+      "고객 이름"
+    ],
+    "省": [
+      "省",
+      "省",
+      "Province or state",
+      "都道府県・州",
+      "시도"
+    ],
+    "市": [
+      "市",
+      "市",
+      "City",
+      "市",
+      "도시"
+    ],
+    "区县": [
+      "区县",
+      "區縣",
+      "District or county",
+      "区・郡",
+      "구군"
+    ],
+    "详细地址": [
+      "详细地址",
+      "詳細地址",
+      "Street address",
+      "詳細住所",
+      "상세 주소"
+    ],
+    "简称": [
+      "简称",
+      "簡稱",
+      "Short name",
+      "略称",
+      "약칭"
+    ],
+    "来源": [
+      "来源",
+      "來源",
+      "Source",
+      "獲得元",
+      "출처"
+    ],
+    "备注": [
+      "备注",
+      "備註",
+      "Notes",
+      "備考",
+      "비고"
+    ],
+    "客户类型代码": [
+      "客户类型代码",
+      "客戶類型代碼",
+      "Customer type code",
+      "顧客種別コード",
+      "고객 유형 코드"
+    ],
+    "国家地区代码": [
+      "国家地区代码",
+      "國家地區代碼",
+      "Country or region code",
+      "国・地域コード",
+      "국가 지역 코드"
+    ],
+    "邮政编码": [
+      "邮政编码",
+      "郵遞區號",
+      "Postal code",
+      "郵便番号",
+      "우편 번호"
+    ],
+    "标准地区ID": [
+      "标准地区ID",
+      "標準地區ID",
+      "Standard region ID",
+      "標準地域ID",
+      "표준 지역 ID"
+    ],
+    "生命周期代码": [
+      "生命周期代码",
+      "生命週期代碼",
+      "Lifecycle code",
+      "ライフサイクルコード",
+      "생애 주기 코드"
+    ],
+    "跟进周期天数": [
+      "跟进周期天数",
+      "跟進週期天數",
+      "Follow-up interval days",
+      "フォロー間隔日数",
+      "후속 연락 주기 일수"
+    ],
+    "创建时间UTC": [
+      "创建时间UTC",
+      "建立時間UTC",
+      "Created at UTC",
+      "作成日時UTC",
+      "생성 시간 UTC"
+    ],
+    "修改时间UTC": [
+      "修改时间UTC",
+      "修改時間UTC",
+      "Updated at UTC",
+      "更新日時UTC",
+      "수정 시간 UTC"
+    ],
+    "记录版本": [
+      "记录版本",
+      "記錄版本",
+      "Record version",
+      "レコード版",
+      "레코드 버전"
+    ],
+    "删除时间UTC": [
+      "删除时间UTC",
+      "刪除時間UTC",
+      "Deleted at UTC",
+      "削除日時UTC",
+      "삭제 시간 UTC"
+    ],
+    "所属客户ID": [
+      "所属客户ID",
+      "所屬客戶ID",
+      "Owner customer ID",
+      "所属顧客ID",
+      "소속 고객 ID"
+    ],
+    "姓名": [
+      "姓名",
+      "姓名",
+      "Name",
+      "氏名",
+      "성명"
+    ],
+    "电话": [
+      "电话",
+      "電話",
+      "Phone",
+      "電話番号",
+      "전화번호"
+    ],
+    "职务": [
+      "职务",
+      "職務",
+      "Position",
+      "役職",
+      "직책"
+    ],
+    "微信": [
+      "微信",
+      "微信",
+      "WeChat",
+      "WeChat",
+      "위챗"
+    ],
+    "主要联系人标记": [
+      "主要联系人标记",
+      "主要聯絡人標記",
+      "Primary contact flag",
+      "主連絡先フラグ",
+      "주 연락처 표시"
+    ],
+    "邮箱": [
+      "邮箱",
+      "電子郵件",
+      "Email",
+      "メールアドレス",
+      "이메일"
+    ],
+    "电话号码地区代码": [
+      "电话号码地区代码",
+      "電話號碼地區代碼",
+      "Phone region code",
+      "電話地域コード",
+      "전화 지역 코드"
+    ],
+    "分机": [
+      "分机",
+      "分機",
+      "Extension",
+      "内線",
+      "내선"
+    ],
+    "类别名称": [
+      "类别名称",
+      "類別名稱",
+      "Category name",
+      "業務カテゴリ名",
+      "업무 분류 이름"
+    ],
+    "固定类型": [
+      "固定类型",
+      "固定類型",
+      "Fixed type",
+      "固定種別",
+      "고정 유형"
+    ],
+    "启用标记": [
+      "启用标记",
+      "啟用標記",
+      "Enabled flag",
+      "有効フラグ",
+      "사용 표시"
+    ],
+    "排序": [
+      "排序",
+      "排序",
+      "Sort order",
+      "表示順",
+      "정렬 순서"
+    ],
+    "客户ID": [
+      "客户ID",
+      "客戶ID",
+      "Customer ID",
+      "顧客ID",
+      "고객 ID"
+    ],
+    "类别ID": [
+      "类别ID",
+      "類別ID",
+      "Category ID",
+      "業務カテゴリID",
+      "업무 분류 ID"
+    ],
+    "联系人ID": [
+      "联系人ID",
+      "聯絡人ID",
+      "Contact ID",
+      "連絡先ID",
+      "연락처 ID"
+    ],
+    "购买日期": [
+      "购买日期",
+      "購買日期",
+      "Purchase date",
+      "購入日",
+      "구매 날짜"
+    ],
+    "商品或服务名称": [
+      "商品或服务名称",
+      "商品或服務名稱",
+      "Product or service name",
+      "商品・サービス名",
+      "상품 또는 서비스 이름"
+    ],
+    "购买内容": [
+      "购买内容",
+      "購買內容",
+      "Purchase details",
+      "購入内容",
+      "구매 내용"
+    ],
+    "购买状态代码": [
+      "购买状态代码",
+      "購買狀態代碼",
+      "Purchase status code",
+      "購入状態コード",
+      "구매 상태 코드"
+    ],
+    "规格型号": [
+      "规格型号",
+      "規格型號",
+      "Specification",
+      "仕様・型番",
+      "규격 모델"
+    ],
+    "数量原文": [
+      "数量原文",
+      "數量原文",
+      "Quantity original text",
+      "数量原文",
+      "수량 원문"
+    ],
+    "单位": [
+      "单位",
+      "單位",
+      "Unit",
+      "単位",
+      "단위"
+    ],
+    "金额原文": [
+      "金额原文",
+      "金額原文",
+      "Amount original text",
+      "金額原文",
+      "금액 원문"
+    ],
+    "合同编号": [
+      "合同编号",
+      "合約編號",
+      "Contract number",
+      "契約番号",
+      "계약 번호"
+    ],
+    "交付情况": [
+      "交付情况",
+      "交付情況",
+      "Delivery status",
+      "納品状況",
+      "납품 상태"
+    ],
+    "分类补充字段JSON": [
+      "分类补充字段JSON",
+      "分類補充欄位JSON",
+      "Category details JSON",
+      "カテゴリ追加項目JSON",
+      "분류 추가 필드 JSON"
+    ],
+    "商品ID": [
+      "商品ID",
+      "商品ID",
+      "Product ID",
+      "商品ID",
+      "상품 ID"
+    ],
+    "商品编码快照": [
+      "商品编码快照",
+      "商品編碼快照",
+      "Product code snapshot",
+      "商品コードスナップショット",
+      "상품 코드 스냅샷"
+    ],
+    "币种代码": [
+      "币种代码",
+      "幣別代碼",
+      "Currency code",
+      "通貨コード",
+      "통화 코드"
+    ],
+    "实际联系时间UTC": [
+      "实际联系时间UTC",
+      "實際聯絡時間UTC",
+      "Interaction time UTC",
+      "実際の連絡日時UTC",
+      "실제 연락 시간 UTC"
+    ],
+    "联系方法": [
+      "联系方法",
+      "聯絡方式",
+      "Contact method",
+      "連絡方法",
+      "연락 방법"
+    ],
+    "联系内容": [
+      "联系内容",
+      "聯絡內容",
+      "Interaction content",
+      "連絡内容",
+      "연락 내용"
+    ],
+    "完成来源任务ID": [
+      "完成来源任务ID",
+      "完成來源任務ID",
+      "Completed source task ID",
+      "完了元タスクID",
+      "완료 원본 작업 ID"
+    ],
+    "跟进事项": [
+      "跟进事项",
+      "跟進事項",
+      "Follow-up subject",
+      "フォロー内容",
+      "후속 작업 내용"
+    ],
+    "计划时间UTC": [
+      "计划时间UTC",
+      "計畫時間UTC",
+      "Planned time UTC",
+      "予定日時UTC",
+      "예정 시간 UTC"
+    ],
+    "任务状态代码": [
+      "任务状态代码",
+      "任務狀態代碼",
+      "Task status code",
+      "タスク状態コード",
+      "작업 상태 코드"
+    ],
+    "完成时间UTC": [
+      "完成时间UTC",
+      "完成時間UTC",
+      "Completed at UTC",
+      "完了日時UTC",
+      "완료 시간 UTC"
+    ],
+    "取消时间UTC": [
+      "取消时间UTC",
+      "取消時間UTC",
+      "Canceled at UTC",
+      "取消日時UTC",
+      "취소 시간 UTC"
+    ],
+    "来源联系ID": [
+      "来源联系ID",
+      "來源聯絡ID",
+      "Source interaction ID",
+      "元連絡ID",
+      "원본 연락 ID"
+    ],
+    "完成结果联系ID": [
+      "完成结果联系ID",
+      "完成結果聯絡ID",
+      "Result interaction ID",
+      "完了結果連絡ID",
+      "완료 결과 연락 ID"
+    ],
+    "曾用名": [
+      "曾用名",
+      "曾用名",
+      "Former name",
+      "旧称",
+      "이전 이름"
+    ],
+    "记录时间UTC": [
+      "记录时间UTC",
+      "記錄時間UTC",
+      "Recorded at UTC",
+      "記録日時UTC",
+      "기록 시간 UTC"
+    ],
+    "任务ID": [
+      "任务ID",
+      "任務ID",
+      "Task ID",
+      "タスクID",
+      "작업 ID"
+    ],
+    "原计划时间UTC": [
+      "原计划时间UTC",
+      "原計畫時間UTC",
+      "Previous planned time UTC",
+      "旧予定日時UTC",
+      "이전 예정 시간 UTC"
+    ],
+    "新计划时间UTC": [
+      "新计划时间UTC",
+      "新計畫時間UTC",
+      "New planned time UTC",
+      "新予定日時UTC",
+      "새 예정 시간 UTC"
+    ],
+    "改期时间UTC": [
+      "改期时间UTC",
+      "改期時間UTC",
+      "Rescheduled at UTC",
+      "日程変更日時UTC",
+      "일정 변경 시간 UTC"
+    ],
+    "改期原因": [
+      "改期原因",
+      "改期原因",
+      "Rescheduling reason",
+      "日程変更理由",
+      "일정 변경 사유"
+    ],
+    "商品编码": [
+      "商品编码",
+      "商品編碼",
+      "Product code",
+      "商品コード",
+      "상품 코드"
+    ],
+    "商品名称": [
+      "商品名称",
+      "商品名稱",
+      "Product name",
+      "商品名",
+      "상품 이름"
+    ],
+    "商品类型代码": [
+      "商品类型代码",
+      "商品類型代碼",
+      "Product type code",
+      "商品種別コード",
+      "상품 유형 코드"
+    ],
+    "商品分类ID": [
+      "商品分类ID",
+      "商品分類ID",
+      "Product category ID",
+      "商品カテゴリID",
+      "상품 분류 ID"
+    ],
+    "默认业务类别ID": [
+      "默认业务类别ID",
+      "預設業務類別ID",
+      "Default business category ID",
+      "既定業務カテゴリID",
+      "기본 업무 분류 ID"
+    ],
+    "默认计量单位": [
+      "默认计量单位",
+      "預設計量單位",
+      "Default unit",
+      "既定計量単位",
+      "기본 단위"
+    ],
+    "参考价格原文": [
+      "参考价格原文",
+      "參考價格原文",
+      "Reference price original text",
+      "参考価格原文",
+      "참고 가격 원문"
+    ],
+    "上级分类ID": [
+      "上级分类ID",
+      "上層分類ID",
+      "Parent category ID",
+      "親カテゴリID",
+      "상위 분류 ID"
+    ],
+    "分类名称": [
+      "分类名称",
+      "分類名稱",
+      "Product category name",
+      "商品カテゴリ名",
+      "상품 분류 이름"
+    ],
+    "上级地区ID": [
+      "上级地区ID",
+      "上層地區ID",
+      "Parent region ID",
+      "親地域ID",
+      "상위 지역 ID"
+    ],
+    "本地名称": [
+      "本地名称",
+      "本地名稱",
+      "Local name",
+      "現地名",
+      "현지 이름"
+    ],
+    "拉丁名称": [
+      "拉丁名称",
+      "拉丁名稱",
+      "Latin name",
+      "ラテン文字名",
+      "라틴 문자 이름"
+    ],
+    "来源标识": [
+      "来源标识",
+      "來源識別",
+      "Source key",
+      "出典キー",
+      "출처 키"
+    ],
+    "数据层级": [
+      "数据层级",
+      "資料層級",
+      "Data depth",
+      "データ階層",
+      "데이터 계층"
+    ],
+    "数据版本": [
+      "数据版本",
+      "資料版本",
+      "Dataset version",
+      "データセット版",
+      "데이터 버전"
+    ],
+    "变更时间UTC": [
+      "变更时间UTC",
+      "變更時間UTC",
+      "Changed at UTC",
+      "変更日時UTC",
+      "변경 시간 UTC"
+    ],
+    "原地址快照JSON": [
+      "原地址快照JSON",
+      "原地址快照JSON",
+      "Previous address snapshot JSON",
+      "旧住所スナップショットJSON",
+      "이전 주소 스냅샷 JSON"
+    ],
+    "商机名称": [
+      "商机名称",
+      "商機名稱",
+      "Opportunity title",
+      "商談名",
+      "영업 기회 이름"
+    ],
+    "销售阶段代码": [
+      "销售阶段代码",
+      "銷售階段代碼",
+      "Sales stage code",
+      "営業段階コード",
+      "영업 단계 코드"
+    ],
+    "预计金额百分之一单位整数": [
+      "预计金额百分之一单位整数",
+      "預計金額百分之一單位整數",
+      "Expected amount in hundredths",
+      "見込金額100分の1単位整数",
+      "예상 금액 100분의 1 단위 정수"
+    ],
+    "赢单概率百分数": [
+      "赢单概率百分数",
+      "贏單機率百分數",
+      "Win probability percent",
+      "受注確率パーセント",
+      "수주 확률 백분율"
+    ],
+    "预计成交日期": [
+      "预计成交日期",
+      "預計成交日期",
+      "Expected close date",
+      "成約予定日",
+      "예상 성사 날짜"
+    ],
+    "输单原因": [
+      "输单原因",
+      "失單原因",
+      "Loss reason",
+      "失注理由",
+      "실주 사유"
+    ],
+    "标签": [
+      "标签",
+      "標籤",
+      "Tag",
+      "タグ",
+      "태그"
+    ],
+    "分群名称": [
+      "分群名称",
+      "分群名稱",
+      "Segment name",
+      "セグメント名",
+      "세그먼트 이름"
+    ],
+    "筛选条件JSON": [
+      "筛选条件JSON",
+      "篩選條件JSON",
+      "Filter rules JSON",
+      "絞り込み条件JSON",
+      "필터 조건 JSON"
+    ],
+    "自定义字段定义": [
+      "自定义字段定义",
+      "自訂欄位定義",
+      "Custom field definitions",
+      "カスタム項目定義",
+      "사용자 정의 필드 정의"
+    ],
+    "自定义字段值JSON": [
+      "自定义字段值JSON",
+      "自訂欄位值JSON",
+      "Custom field values JSON",
+      "カスタム項目値JSON",
+      "사용자 정의 필드 값 JSON"
+    ],
+    "所属实体类型代码": [
+      "所属实体类型代码",
+      "所屬實體類型代碼",
+      "Entity type code",
+      "対象エンティティ種別コード",
+      "대상 엔터티 유형 코드"
+    ],
+    "字段值类型代码": [
+      "字段值类型代码",
+      "欄位值類型代碼",
+      "Field value type code",
+      "項目値型コード",
+      "필드 값 유형 코드"
+    ],
+    "默认标签语言代码": [
+      "默认标签语言代码",
+      "預設標籤語言代碼",
+      "Default label language code",
+      "既定ラベル言語コード",
+      "기본 레이블 언어 코드"
+    ],
+    "多语言字段标签JSON": [
+      "多语言字段标签JSON",
+      "多語言欄位標籤JSON",
+      "Multilingual field labels JSON",
+      "多言語項目ラベルJSON",
+      "다국어 필드 레이블 JSON"
+    ],
+    "空值字段JSON": [
+      "空值字段JSON",
+      "空值欄位JSON",
+      "Null fields JSON",
+      "NULL項目JSON",
+      "NULL 필드 JSON"
+    ],
+    "说明": [
+      "说明",
+      "說明",
+      "Instructions",
+      "説明",
+      "안내"
+    ]
+  }
+}

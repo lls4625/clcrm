@@ -1,4 +1,11 @@
 # clcrm
+
+## 原生 iOS 工程（V3）
+
+- 在 Xcode 打开 `ClCrm/ClCrm.xcodeproj`，选择 `ClCrm`。
+- Swift Package Manager 按仓库内的 `Package.resolved` 解析 GRDB 7.12.1。
+- 下方和仓库根目录原有 Flutter 文件是旧版入口，与原生工程分开保留。
+
 clcrm
 
 ## ClCrm v1 当前实现

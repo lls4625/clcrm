@@ -12,3 +12,14 @@ ios/Runner/GeneratedPluginRegistrant.*
 ios/Pods/
 ios/.symlinks/
 ios/**/xcuserdata/
+
+# Local Xcode and IDE outputs
+xcuserdata/
+*.xcuserstate
+DerivedData/
+.build/
+.build-*/
+*.ipa
+*.dSYM/
+*.mobileprovision
+*.p12
