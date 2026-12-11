@@ -1997,3 +1997,31 @@
 "操作记录读取失败" = "Could not load activity history";
 "暂无操作记录" = "No activity history yet";
 "当前展示最近100条记录。" = "Showing the latest 100 records.";
+
+/* Appearance and Dynamic Type */
+"family.ui.外观" = "Appearance";
+"family.ui.浅色" = "Light";
+"family.ui.深色" = "Dark";
+"family.ui.跟随系统" = "Follow System";
+"family.ui.语言" = "Language";
+"family.ui.文字大小" = "Text Size";
+"family.ui.使用系统设置的文字大小" = "Use the text size from system settings";
+"family.ui.预览" = "Preview";
+"family.ui.更大的辅助功能字体" = "Larger Accessibility Sizes";
+"family.ui.最小" = "Smallest";
+"family.ui.较小" = "Smaller";
+"family.ui.小" = "Small";
+"family.ui.标准" = "Standard";
+"family.ui.较大" = "Larger";
+"family.ui.大" = "Large";
+"family.ui.特大" = "Extra Large";
+"family.ui.辅助功能 1" = "Accessibility 1";
+"family.ui.辅助功能 2" = "Accessibility 2";
+"family.ui.辅助功能 3" = "Accessibility 3";
+"family.ui.辅助功能 4" = "Accessibility 4";
+"family.ui.辅助功能 5" = "Accessibility 5";
+"family.ui.客户跟进示例" = "Sample Follow-up";
+"family.ui.客户档案" = "Customer Record";
+"family.ui.已记录客户对报价的反馈。" = "The customer’s feedback on the quote is recorded.";
+"family.ui.下次跟进" = "Next Follow-up";
+"family.ui.星期五联系客户确认交付日期。" = "Call the customer on Friday to confirm the delivery date.";

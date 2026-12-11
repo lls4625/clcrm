@@ -150,9 +150,10 @@ actor CRMDatabase {
         Dictionary(uniqueKeysWithValues: try db().rows("SELECT * FROM app_settings").map { ($0.text("key"), $0.text("value")) })
     }
     func preference(_ key: String, value: String) throws {
-        guard ["ui_language", "theme", "font_scale", "font_system", "reminder_enabled", "notice_private", "reminder_advance_day"].contains(key) else { throw CRMError("设置无效") }
+        guard ["ui_language", "theme", "font_scale", "font_system", "interface_font_step", "reminder_enabled", "notice_private", "reminder_advance_day"].contains(key) else { throw CRMError("设置无效") }
         if key == "ui_language", !(["system"] + CRMValue.languages).contains(value) { throw CRMError("语言无效") }
         if key == "font_scale", !(Double(value).map { $0.isFinite && (0.85...2.4).contains($0) } ?? false) { throw CRMError("字号设置无效") }
+        if key == "interface_font_step", !(Int(value).map { (-1...11).contains($0) } ?? false) { throw CRMError("字号设置无效") }
         try db().execute("INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", [.text(key), .text(value)])
         revision += 1
     }

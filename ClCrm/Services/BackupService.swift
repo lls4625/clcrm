@@ -147,6 +147,7 @@ enum BackupCodec {
             if key == "theme", !["system", "light", "dark"].contains(value) { throw CRMError("主题设置无效") }
             if ["font_system", "reminder_enabled", "notice_private", "reminder_advance_day"].contains(key), !["true", "false"].contains(value) { throw CRMError("开关设置无效") }
             if key == "font_scale", !(Double(value).map { $0.isFinite && (0.85...2.4).contains($0) } ?? false) { throw CRMError("字号设置无效") }
+            if key == "interface_font_step", !(Int(value).map { (-1...11).contains($0) } ?? false) { throw CRMError("字号设置无效") }
         }
         try validateCustom(snapshot.tables)
     }

@@ -17,10 +17,40 @@ import SwiftUI
         }; return "zh-Hans"
     }
     var theme: ColorScheme? { preferences["theme"] == "dark" ? .dark : preferences["theme"] == "light" ? .light : nil }
-    var textSize: DynamicTypeSize {
+    @Published private var pendingInterfaceFontStep: Int?
+    private var fontWriteTask: Task<Void, Never>?
+
+    var interfaceFontStep: Int {
+        if let pendingInterfaceFontStep { return pendingInterfaceFontStep }
+        if let value = Int(preferences["interface_font_step"] ?? ""), FamilyTextSize.valid(value) { return value }
+        guard preferences["font_system"] == "false" else { return FamilyTextSize.system }
         let scale = Double(preferences["font_scale"] ?? "1") ?? 1
-        switch scale { case ..<0.95: return .small; case ..<1.1: return .large; case ..<1.25: return .xLarge; case ..<1.5: return .xxxLarge; case ..<1.9: return .accessibility1; default: return .accessibility3 }
+        switch scale {
+        case ..<0.95: return 0
+        case ..<1.1: return 2
+        case ..<1.25: return 3
+        case ..<1.5: return 5
+        case ..<1.9: return 6
+        default: return 9
+        }
     }
+
+    func setInterfaceFontStep(_ value: Int) {
+        guard FamilyTextSize.valid(value) else { return }
+        pendingInterfaceFontStep = value
+        let previous = fontWriteTask
+        fontWriteTask = Task { [weak self] in
+            await previous?.value
+            guard let self, self.pendingInterfaceFontStep == value else { return }
+            do {
+                try await self.database.preference("interface_font_step", value: String(value))
+                let saved = try await self.database.preferences()
+                self.preferences = saved
+            } catch { self.error = error.localizedDescription }
+            if self.pendingInterfaceFontStep == value { self.pendingInterfaceFontStep = nil }
+        }
+    }
+
     func t(_ key: String) -> String {
         guard let path = Bundle.main.path(forResource: language, ofType: "lproj"), let bundle = Bundle(path: path) else { return key }
         return bundle.localizedString(forKey: key, value: DisplayText.fallback[key] ?? key, table: nil)
