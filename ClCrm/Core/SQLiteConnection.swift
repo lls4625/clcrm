@@ -13,6 +13,11 @@ final class SQLiteConnection {
         configuration.readonly = readOnly
         configuration.foreignKeysEnabled = true
         configuration.busyMode = .timeout(5)
+        configuration.prepareDatabase { db in
+            db.add(function: DatabaseFunction("crm_utc_order_v1", argumentCount: 1, pure: true) { values in
+                String.fromDatabaseValue(values[0]).flatMap(CRMTime.orderedUTC)
+            })
+        }
         do { queue = try DatabaseQueue(path: path, configuration: configuration) }
         catch let error as DatabaseError { throw CRMError(error.message ?? "无法打开资料库") }
     }
@@ -42,11 +47,16 @@ final class SQLiteConnection {
     }
 
     func rows(_ sql: String, _ args: [Cell] = []) throws -> [Row] {
+        var result: [Row] = []
+        try forEachRow(sql, args) { result.append($0) }
+        return result
+    }
+
+    func forEachRow(_ sql: String, _ args: [Cell] = [], _ visit: (Row) throws -> Void) throws {
         try mapErrors {
             try queue.unsafeReentrantRead { db in
                 let statement = try db.makeStatement(sql: sql)
                 let cursor = try GRDB.Row.fetchCursor(statement, arguments: statementArguments(args))
-                var result: [Row] = []
                 while let source = try cursor.next() {
                     var row: Row = [:]
                     for (name, value) in source {
@@ -57,9 +67,8 @@ final class SQLiteConnection {
                         case .double, .blob: throw CRMError("资料库包含不受支持的字段类型：\(name)")
                         }
                     }
-                    result.append(row)
+                    try visit(row)
                 }
-                return result
             }
         }
     }

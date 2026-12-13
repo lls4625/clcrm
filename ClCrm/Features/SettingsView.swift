@@ -288,6 +288,7 @@ enum FamilyTextSize {
 private struct FamilyTextSizePage: View {
     @Binding var saved: Int
     @AppStorage("family.interfaceFontAccessibilitySizes") private var allowsAccessibilitySizes = false
+    @AppStorage("family.interfaceFontLastManualValue") private var lastManualValue = -1
     let systemSize: DynamicTypeSize
     let tr: (String) -> String
 
@@ -296,11 +297,12 @@ private struct FamilyTextSizePage: View {
             get: { saved == FamilyTextSize.system },
             set: { followsSystem in
                 if followsSystem {
+                    if FamilyTextSize.size(saved) != nil { lastManualValue = saved }
                     saved = FamilyTextSize.system
                 } else {
                     let index = FamilyTextSize.index(for: systemSize)
-                    allowsAccessibilitySizes = index >= FamilyTextSize.firstAccessibilityIndex
-                    saved = FamilyTextSize.storageValue(at: index)
+                    saved = FamilyTextSize.size(lastManualValue) != nil
+                        ? lastManualValue : FamilyTextSize.storageValue(at: index)
                 }
             }
         )
@@ -326,7 +328,8 @@ private struct FamilyTextSizePage: View {
     }
 
     private var accessibilityRangeEnabled: Bool {
-        allowsAccessibilitySizes || currentIndex >= FamilyTextSize.firstAccessibilityIndex
+        if followsSystem.wrappedValue { return systemSize.isAccessibilitySize }
+        return allowsAccessibilitySizes || currentIndex >= FamilyTextSize.firstAccessibilityIndex
     }
 
     private var maximumIndex: Int {
@@ -338,6 +341,7 @@ private struct FamilyTextSizePage: View {
             get: { Double(min(currentIndex, maximumIndex)) },
             set: { value in
                 let index = Int(value.rounded())
+                if followsSystem.wrappedValue { allowsAccessibilitySizes = accessibilityRangeEnabled }
                 if index >= FamilyTextSize.firstAccessibilityIndex {
                     allowsAccessibilitySizes = true
                 }
@@ -346,16 +350,20 @@ private struct FamilyTextSizePage: View {
         )
     }
 
-    private var previewSize: DynamicTypeSize {
-        FamilyTextSize.size(saved) ?? systemSize
-    }
-
     var body: some View {
         Form {
             Section {
                 Toggle(tr("跟随系统"), isOn: followsSystem)
+                if followsSystem.wrappedValue {
+                    HStack {
+                        Text(tr("文字大小"))
+                        Spacer()
+                        Text(tr(FamilyTextSize.options[currentIndex].label)).foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
             } footer: {
-                Text(tr("使用系统设置的文字大小"))
+                if followsSystem.wrappedValue { Text(tr("使用系统设置的文字大小")) }
             }
 
             Section(tr("预览")) {
@@ -363,17 +371,16 @@ private struct FamilyTextSizePage: View {
                     Text(tr("客户跟进示例"))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.tint)
-                    Text(tr("客户档案")).font(.title.bold())
+                    Text(tr("客户档案")).font(.headline)
                     Text(tr("已记录客户对报价的反馈。")).font(.body)
                     Divider().padding(.vertical, 4)
                     Text(tr("下次跟进"))
                         .font(.headline)
                         .foregroundStyle(.tint)
                     Text(tr("星期五联系客户确认交付日期。"))
-                        .font(.subheadline)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
-                .dynamicTypeSize(previewSize)
                 .padding(.vertical, 4)
             }
 
@@ -393,16 +400,11 @@ private struct FamilyTextSizePage: View {
                 }
 
                 Toggle(tr("更大的辅助功能字体"), isOn: accessibilitySizes)
-                    .disabled(saved == FamilyTextSize.system)
+                    .disabled(followsSystem.wrappedValue)
             }
         }
         .navigationTitle(tr("文字大小"))
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear {
-            if currentIndex >= FamilyTextSize.firstAccessibilityIndex {
-                allowsAccessibilitySizes = true
-            }
-        }
     }
 }
 

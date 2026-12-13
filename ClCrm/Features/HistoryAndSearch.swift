@@ -179,6 +179,7 @@ struct GlobalSearchView: View {
         guard !CRMValue.trim(text).isEmpty else { pages = [:]; loading = false; return }
         loading = true
         do {
+            try await Task.sleep(nanoseconds: 250_000_000)
             var result: [String: RecordPage] = [:]
             for table in tables {
                 try Task.checkCancellation()

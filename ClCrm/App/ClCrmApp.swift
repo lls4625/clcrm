@@ -27,9 +27,18 @@ struct AppRoot: View {
             if store.ready {
                 TabView(selection: $selection) {
                     NavigationView { WorkbenchView() }.tabItem { BottomTabLabel(title: Text(verbatim: store.t("nav.workbench")), symbol: "square.grid.2x2") }.tag(0)
-                    NavigationView { RecordListView(query: RecordQuery(table: "customers")) }.tabItem { BottomTabLabel(title: Text(verbatim: store.t("nav.customers")), symbol: "person.2") }.tag(1)
-                    NavigationView { RecordListView(query: RecordQuery(table: "opportunities")) }.tabItem { BottomTabLabel(title: Text(verbatim: store.t("nav.opportunities")), symbol: "chart.bar.xaxis") }.tag(2)
-                    NavigationView { StatisticsView() }.tabItem { BottomTabLabel(title: Text(verbatim: store.t("nav.statistics")), symbol: "chart.pie") }.tag(3)
+                    NavigationView {
+                        RecordListView(query: RecordQuery(table: "customers"), title: store.t("nav.customers"))
+                            .navigationBarTitleDisplayMode(.inline)
+                    }.tabItem { BottomTabLabel(title: Text(verbatim: store.t("nav.customers")), symbol: "person.2") }.tag(1)
+                    NavigationView {
+                        RecordListView(query: RecordQuery(table: "opportunities"), title: store.t("nav.opportunities"))
+                            .navigationBarTitleDisplayMode(.inline)
+                    }.tabItem { BottomTabLabel(title: Text(verbatim: store.t("nav.opportunities")), symbol: "chart.bar.xaxis") }.tag(2)
+                    NavigationView {
+                        StatisticsView(isTabRoot: true)
+                            .navigationBarTitleDisplayMode(.inline)
+                    }.tabItem { BottomTabLabel(title: Text(verbatim: store.t("nav.statistics")), symbol: "chart.pie") }.tag(3)
                     NavigationView { SettingsView() }.tabItem { BottomTabLabel(title: Text(verbatim: store.t("nav.settings")), symbol: "gearshape") }.tag(4)
                 }
                 .navigationViewStyle(.stack)
@@ -57,7 +66,9 @@ private struct FamilyTextEnvironment: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.familySystemTextSize, systemSize)
-            .dynamicTypeSize(FamilyTextSize.size(step) ?? systemSize)
+            .transformEnvironment(\.dynamicTypeSize) { size in
+                if let manual = FamilyTextSize.size(step) { size = manual }
+            }
     }
 }
 

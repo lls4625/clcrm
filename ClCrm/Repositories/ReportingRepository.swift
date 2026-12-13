@@ -81,26 +81,23 @@ final class ReportReader {
         if q.kind == "purchases" && !scope.productCategory.isEmpty {
             clauses.append("EXISTS(SELECT 1 FROM products p WHERE p.id=x.product_id AND p.product_category_id IN (WITH RECURSIVE branch(id) AS (SELECT id FROM product_categories WHERE id=? UNION SELECT k.id FROM product_categories k JOIN branch b ON k.parent_id=b.id) SELECT id FROM branch))"); args.append(.text(scope.productCategory))
         }
+        if q.planned {
+            let order = "crm_utc_order_v1(x.planned_at)"
+            clauses.append("\(order) IS NOT NULL")
+            if let key = q.after.flatMap({ CRMTime.orderedUTC(CRMTime.utc($0)) }) {
+                clauses.append("\(order)>=?"); args.append(.text(key))
+            }
+            if let key = q.before.flatMap({ CRMTime.orderedUTC(CRMTime.utc($0)) }) {
+                clauses.append("\(order)<?"); args.append(.text(key))
+            }
+        }
         return (clauses.joined(separator: " AND "), args)
     }
     func period(_ kind: String, _ field: String, dateOnly: Bool = false) -> ReportQuery {
         guard scope.cutoff > scope.start else { return ReportQuery(kind: kind, condition: "0=1") }
         return ReportQuery(kind: kind).and("x.\(field)>=? AND x.\(field)<?", [.text(dateOnly ? CRMTime.day(scope.start) : CRMTime.utc(scope.start)), .text(dateOnly ? scope.purchaseEnd : CRMTime.utc(scope.cutoff))])
     }
-    func plannedRows(_ q: ReportQuery) throws -> [Row] {
-        let (whereSQL, args) = try filter(q)
-        let after = q.after.flatMap { CRMTime.key(CRMTime.utc($0)) }, before = q.before.flatMap { CRMTime.key(CRMTime.utc($0)) }
-        var cursor = "", selected: [(Row, UTCKey)] = []
-        while true {
-            let rows = try db.rows("SELECT x.*,c.name customer_name FROM \(q.from) WHERE \(whereSQL) AND x.id>? ORDER BY x.id COLLATE BINARY LIMIT 500", args + [.text(cursor)])
-            for row in rows { if let key = CRMTime.key(row.text("planned_at")), after.map({ key >= $0 }) ?? true, before.map({ key < $0 }) ?? true { selected.append((row, key)) } }
-            guard let last = rows.last else { break }; cursor = last.text("id"); if rows.count < 500 { break }
-        }
-        selected.sort { $0.1 == $1.1 ? $0.0.text("id").utf8.lexicographicallyPrecedes($1.0.text("id").utf8) : $0.1 < $1.1 }
-        return selected.map(\.0)
-    }
     func count(_ q: ReportQuery) throws -> Int {
-        if q.planned { let rows = try plannedRows(q); return q.customers ? Set(rows.map { $0.text("customer_id") }).count : rows.count }
         let (whereSQL, args) = try filter(q)
         return Int(try db.rows("SELECT COUNT(DISTINCT \(q.customers ? "c.id" : "x.id")) n FROM \(q.from) WHERE \(whereSQL)", args).first?.int("n") ?? 0)
     }
@@ -109,19 +106,11 @@ final class ReportReader {
         ReportMetric(title: title, count: try count(numerator), query: numerator, note: note, denominator: try count(denominator), denominatorQuery: denominator)
     }
     func records(_ q: ReportQuery, offset: Int, limit: Int = 50) throws -> [Record] {
-        if q.planned {
-            let rows = try plannedRows(q)
-            if q.customers {
-                let ids = Set(rows.map { $0.text("customer_id") }); var customers: [Row] = []
-                for id in ids { if let row = try db.rows("SELECT * FROM customers WHERE id=?", [.text(id)]).first { customers.append(row) } }
-                customers.sort { a, b in let left = a.text("name"), right = b.text("name"); return left == right ? a.text("id").utf8.lexicographicallyPrecedes(b.text("id").utf8) : left.utf8.lexicographicallyPrecedes(right.utf8) }
-                return customers.dropFirst(offset).prefix(limit).map { Record(values: $0, epoch: epoch) }
-            }; return rows.dropFirst(offset).prefix(limit).map { Record(values: $0, epoch: epoch) }
-        }
         let (whereSQL, args) = try filter(q)
         let selection = q.customers ? "DISTINCT c.*" : "x.*,c.name customer_name"
         let order: String
         if q.customers || q.kind == "customers" { order = "c.name COLLATE BINARY,c.id COLLATE BINARY" }
+        else if q.planned { order = "crm_utc_order_v1(x.planned_at),x.id" }
         else { order = ["interactions": "x.occurred_at DESC,x.id", "tasks": "x.planned_at,x.id", "opportunities": "x.expected_on,x.id", "purchases": "x.purchased_on DESC,x.id", "changes": "x.changed_at DESC,x.id"][q.kind] ?? "x.id" }
         return try db.rows("SELECT \(selection) FROM \(q.from) WHERE \(whereSQL) ORDER BY \(order) LIMIT ? OFFSET ?", args + [.integer(Int64(limit)), .integer(Int64(offset))]).map { Record(values: $0, epoch: epoch) }
     }
@@ -150,15 +139,21 @@ final class ReportReader {
         }; group.items = items; return group
     }
     func money(_ title: String, _ q: ReportQuery, weighted: Bool = false) throws -> ReportGroup {
-        let (whereSQL, args) = try filter(q); var totals: [String: Decimal] = [:]
-        for row in try db.rows("SELECT x.amount_minor,x.probability,x.currency_code FROM \(q.from) WHERE \(whereSQL)", args) {
+        let (whereSQL, args) = try filter(q)
+        var totals: [String: (amount: Decimal, count: Int)] = [:]
+        // Preserve exact Decimal arithmetic without materializing every money row
+        // (SQLite SUM would risk integer overflow or a floating-point rounding change).
+        try db.forEachRow("SELECT x.amount_minor,x.probability,x.currency_code FROM \(q.from) WHERE \(whereSQL)", args) { row in
             let amount = Decimal(row.int("amount_minor")) * Decimal(weighted ? row.int("probability") : 1)
-            totals[row.text("currency_code"), default: 0] += amount
+            let currency = row.text("currency_code"), current = totals[currency, default: (0, 0)]
+            totals[currency] = (current.amount + amount, current.count + 1)
         }
-        return ReportGroup(title: title, items: try totals.keys.sorted().map { currency in
-            var cents = totals[currency]! / (weighted ? 100 : 1), rounded = Decimal()
+        return ReportGroup(title: title, items: totals.keys.sorted().map { currency in
+            let total = totals[currency]!
+            var cents = total.amount / (weighted ? 100 : 1), rounded = Decimal()
             NSDecimalRound(&rounded, &cents, 0, .plain)
-            var metric = try metric(currency, q.and("x.currency_code=?", [.text(currency)]), note: weighted ? "概率加权预测，不代表确定收入" : "币种独立汇总，不代表收款")
+            var metric = ReportMetric(title: currency, count: total.count, query: q.and("x.currency_code=?", [.text(currency)]),
+                                      note: weighted ? "概率加权预测，不代表确定收入" : "币种独立汇总，不代表收款")
             metric.display = NSDecimalNumber(decimal: rounded / 100).stringValue; return metric
         })
     }

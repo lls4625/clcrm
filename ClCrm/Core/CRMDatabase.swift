@@ -44,6 +44,30 @@ actor CRMDatabase {
         }
         return result
     }
+    // These optional, derived indexes do not alter row format or the v4-v6 backup contract.
+    // They are deliberately versioned independently of the document schema.
+    static let performanceIndexes: [String: String] = [
+        "crm_perf_customers_updated_v1": "ON customers(updated_at DESC,id) WHERE deleted_at IS NULL",
+        "crm_perf_customers_created_v1": "ON customers(created_at DESC,id) WHERE deleted_at IS NULL",
+        "crm_perf_customers_name_v1": "ON customers(name,id) WHERE deleted_at IS NULL",
+        "crm_perf_contacts_updated_v1": "ON contacts(updated_at DESC,id) WHERE deleted_at IS NULL",
+        "crm_perf_contacts_primary_v1": "ON contacts(customer_id,is_primary,id) WHERE deleted_at IS NULL",
+        "crm_perf_tasks_time_v1": "ON tasks(crm_utc_order_v1(planned_at),id) WHERE deleted_at IS NULL",
+        "crm_perf_tasks_status_time_v1": "ON tasks(status,crm_utc_order_v1(planned_at),id) WHERE deleted_at IS NULL",
+        "crm_perf_tasks_customer_time_v1": "ON tasks(customer_id,crm_utc_order_v1(planned_at),id) WHERE deleted_at IS NULL",
+        "crm_perf_purchases_updated_v1": "ON purchases(updated_at DESC,id) WHERE deleted_at IS NULL",
+        "crm_perf_interactions_updated_v1": "ON interactions(updated_at DESC,id) WHERE deleted_at IS NULL",
+        "crm_perf_opportunities_expected_v1": "ON opportunities(expected_on,id) WHERE deleted_at IS NULL",
+        "crm_perf_opportunities_probability_v1": "ON opportunities(probability DESC,expected_on,id) WHERE deleted_at IS NULL",
+        "crm_perf_operations_object_v1": "ON operation_events(object_id,occurred_at DESC,id)"
+    ]
+    static func installPerformanceIndexes(_ db: SQLiteConnection) throws {
+        try db.transaction {
+            for (name, suffix) in performanceIndexes {
+                try db.execute("CREATE INDEX IF NOT EXISTS \(name) \(suffix)")
+            }
+        }
+    }
     static func validateSchema(_ db: SQLiteConnection, version: Int = 6) throws {
         let actual = Set(try db.rows("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").map { $0.text("name") })
         let reference = try SQLiteConnection(path: ":memory:"); try migrate(reference, from: 0, through: version)
@@ -52,7 +76,17 @@ actor CRMDatabase {
         guard try schema(db) == schema(reference), try db.rows("PRAGMA foreign_key_check").isEmpty else { throw CRMError("字段或关联关系异常，原资料未修改") }
         let indexSQL = "SELECT name,tbl_name,sql FROM sqlite_master WHERE type='index' AND sql IS NOT NULL ORDER BY name"
         func normalized(_ rows: [Row]) -> [Row] { rows.map { row in var copy = row; copy["sql"] = .text(row.text("sql").replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)); return copy } }
-        guard try normalized(db.rows(indexSQL)) == normalized(reference.rows(indexSQL)) else { throw CRMError("资料库索引与原版本不匹配") }
+        let indexes = try normalized(db.rows(indexSQL))
+        let comparable = try indexes.filter { row in
+            let name = row.text("name")
+            guard let suffix = performanceIndexes[name] else { return true }
+            // SQLite omits IF NOT EXISTS when storing the DDL.
+            guard version == 6, row.text("sql") == "CREATE INDEX \(name) \(suffix)" else {
+                throw CRMError("资料库查询索引定义不匹配")
+            }
+            return false
+        }
+        guard try comparable == normalized(reference.rows(indexSQL)) else { throw CRMError("资料库索引与原版本不匹配") }
     }
     func open() throws {
         if connection != nil { return }
@@ -105,6 +139,7 @@ actor CRMDatabase {
         let ready = try SQLiteConnection(path: target.path)
         guard try ready.rows("PRAGMA user_version").first?.int("user_version") == 6 else { throw CRMError("不支持此资料库版本") }
         try Self.validateSchema(ready)
+        try Self.installPerformanceIndexes(ready)
         connection = ready
     }
     func records(_ sql: String, _ args: [Cell] = []) throws -> [Record] {

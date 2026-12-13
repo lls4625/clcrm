@@ -1,6 +1,6 @@
 import Foundation
 
-struct RecordQuery: Equatable, Sendable {
+struct RecordQuery: Hashable, Sendable {
     var table: String
     var customer = ""
     var search = ""
@@ -130,16 +130,22 @@ extension CRMDatabase {
         }
         if !query.timeField.isEmpty {
             guard columns.contains(query.timeField) else { throw CRMError("时间字段无效") }
-            // Planned times are selected by exact UTC keys after eligibility filtering.
-            if query.timeField != "planned_at" {
-                let dateOnly = query.timeField.hasSuffix("_on")
-                if let start = query.start { clauses.append("x.\(query.timeField)>=?"); args.append(.text(dateOnly ? CRMTime.day(start) : CRMTime.utc(start))) }
-                if let end = query.end { clauses.append("x.\(query.timeField)<?"); args.append(.text(dateOnly ? CRMTime.day(end) : CRMTime.utc(end))) }
+            let dateOnly = query.timeField.hasSuffix("_on")
+            let date = "x.\(query.timeField)"
+            let value = query.timeField == "planned_at" ? "crm_utc_order_v1(\(date))" : date
+            func bound(_ date: Date) -> String {
+                if dateOnly { return CRMTime.day(date) }
+                let utc = CRMTime.utc(date)
+                return query.timeField == "planned_at" ? CRMTime.orderedUTC(utc) ?? utc : utc
             }
+            if query.timeField == "planned_at" { clauses.append("\(value) IS NOT NULL") }
+            if let start = query.start { clauses.append("\(value)>=?"); args.append(.text(bound(start))) }
+            if let end = query.end { clauses.append("\(value)<?"); args.append(.text(bound(end))) }
+
         }
         return (from, clauses.joined(separator: " AND "), args)
     }
-    func page(_ query: RecordQuery, offset: Int = 0, limit: Int = 50) throws -> RecordPage {
+    func page(_ query: RecordQuery, offset: Int = 0, limit: Int = 50, after: Record? = nil, knownTotal: Int? = nil) throws -> RecordPage {
         guard offset >= 0, (1...500).contains(limit) else { throw CRMError("分页参数无效") }
         return try db().transaction {
             let (from, predicate, args) = try predicate(query)
@@ -165,21 +171,21 @@ extension CRMDatabase {
                     sortArgs.append(.text(query.orderField))
                 }; order = prefix + order
             }
-            if query.timeField == "planned_at" {
-                let begin = query.start.flatMap { CRMTime.key(CRMTime.utc($0)) }, end = query.end.flatMap { CRMTime.key(CRMTime.utc($0)) }
-                var matches: [(Row, UTCKey)] = [], cursor = ""
-                while true {
-                    let batch = try db().rows("SELECT x.*\(extra) FROM \(from) WHERE \(predicate) AND x.id>? ORDER BY x.id COLLATE BINARY LIMIT 500", args + [.text(cursor)])
-                    for row in batch {
-                        if let key = CRMTime.key(row.text("planned_at")), begin.map({ key >= $0 }) ?? true, end.map({ key < $0 }) ?? true { matches.append((row, key)) }
-                    }
-                    guard let last = batch.last else { break }; cursor = last.text("id"); if batch.count < 500 { break }
+            if query.timeField == "planned_at" { order = "crm_utc_order_v1(x.planned_at),x.id" }
+            var cursor = "", cursorArgs: [Cell] = []
+            if let after, after.epoch == epoch, cols.contains("id"), sortArgs.isEmpty {
+                if order == idOrder {
+                    cursor = " AND x.id>?"; cursorArgs = [.text(after.id)]
+                } else if order == "crm_utc_order_v1(x.planned_at),x.id", let key = CRMTime.orderedUTC(after.text("planned_at")) {
+                    cursor = " AND (crm_utc_order_v1(x.planned_at),x.id)>(?,?)"; cursorArgs = [.text(key), .text(after.id)]
+                } else if let field = ["name", "planned_at", "expected_on", "sort_order"].first(where: { order == "x.\($0),x.id" }), let value = after.values[field], value != .null {
+                    cursor = " AND (x.\(field),x.id)>(?,?)"; cursorArgs = [value, .text(after.id)]
+                } else if let field = ["updated_at", "created_at"].first(where: { order == "x.\($0) DESC,x.id" }), let value = after.values[field], value != .null {
+                    cursor = " AND x.\(field)<=? AND (x.\(field)<? OR x.id>?)"; cursorArgs = [value, value, .text(after.id)]
                 }
-                matches.sort { $0.1 == $1.1 ? $0.0.text("id").utf8.lexicographicallyPrecedes($1.0.text("id").utf8) : $0.1 < $1.1 }
-                return RecordPage(items: matches.dropFirst(offset).prefix(limit).map { Record(values: $0.0, epoch: epoch) }, total: matches.count, epoch: epoch)
             }
-            let total = Int(try db().rows("SELECT COUNT(*) n FROM \(from) WHERE \(predicate)", args).first?.int("n") ?? 0)
-            let rows = try records("SELECT x.*\(extra) FROM \(from) WHERE \(predicate) ORDER BY \(order) LIMIT ? OFFSET ?", args + sortArgs + [.integer(Int64(limit)), .integer(Int64(offset))])
+            let total = try knownTotal ?? Int(db().rows("SELECT COUNT(*) n FROM \(from) WHERE \(predicate)", args).first?.int("n") ?? 0)
+            let rows = try records("SELECT x.*\(extra) FROM \(from) WHERE \(predicate)\(cursor) ORDER BY \(order) LIMIT ? OFFSET ?", args + cursorArgs + sortArgs + [.integer(Int64(limit)), .integer(Int64(cursor.isEmpty ? offset : 0))])
             return RecordPage(items: rows, total: total, epoch: epoch)
         }
     }

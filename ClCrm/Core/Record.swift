@@ -117,9 +117,9 @@ enum CRMTime {
         let c = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: d)
         return String(format: "%04d-%02d-%02dT%02d:%02d:%02d.%06dZ", c.year!, c.month!, c.day!, c.hour!, c.minute!, c.second!, Int(micros - whole * 1_000_000))
     }
+    private static let keyPattern = try! NSRegularExpression(pattern: #"^([+-]?\d{4,6})-?(\d\d)-?(\d\d)[ T](\d\d)(?::?(\d\d)(?::?(\d\d)(?:[.,](\d+))?)?)? ?Z$"#)
     static func key(_ raw: String) -> UTCKey? {
-        let pattern = #"^([+-]?\d{4,6})-?(\d\d)-?(\d\d)[ T](\d\d)(?::?(\d\d)(?::?(\d\d)(?:[.,](\d+))?)?)? ?Z$"#
-        guard let re = try? NSRegularExpression(pattern: pattern), let match = re.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)) else { return nil }
+        guard let match = keyPattern.firstMatch(in: raw, range: NSRange(raw.startIndex..., in: raw)) else { return nil }
         func part(_ n: Int) -> String { guard let r = Range(match.range(at: n), in: raw) else { return "" }; return String(raw[r]) }
         let p = (1...6).map { Int(part($0)) ?? 0 }
         guard (1...12).contains(p[1]), (1...31).contains(p[2]), (0...23).contains(p[3]), (0...59).contains(p[4]), (0...59).contains(p[5]) else { return nil }
@@ -128,6 +128,41 @@ enum CRMTime {
         let back = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: d)
         guard [back.year!, back.month!, back.day!, back.hour!, back.minute!, back.second!] == p else { return nil }
         return UTCKey(parts: p, fraction: part(7).replacingOccurrences(of: "0+$", with: "", options: .regularExpression))
+    }
+    // Fixed-width date parts and the original fractional precision preserve UTCKey ordering
+    // for legacy times too (spaces, omitted minutes, and arbitrary fraction widths).
+    static func orderedUTC(_ raw: String) -> String? {
+        // All newly created rows use this normalized 27-byte spelling. Validate
+        // its Gregorian components directly; imported legacy spellings still go
+        // through the original exact parser.
+        if raw.utf8.count == 27 {
+            let bytes = Array(raw.utf8)
+            let punctuation = bytes[4] == 45 && bytes[7] == 45 && bytes[10] == 84 &&
+                              bytes[13] == 58 && bytes[16] == 58 && bytes[19] == 46 && bytes[26] == 90
+            let date = [0,1,2,3,5,6,8,9,11,12,14,15,17,18]
+            if punctuation && date.allSatisfy({ (48...57).contains(bytes[$0]) }) &&
+               bytes[20..<26].allSatisfy({ (48...57).contains($0) }) {
+                func pair(_ i: Int) -> Int { Int(bytes[i] - 48) * 10 + Int(bytes[i + 1] - 48) }
+                let year = pair(0) * 100 + pair(2), month = pair(5), day = pair(8)
+                if year >= 1583, (1...12).contains(month), pair(11) < 24, pair(14) < 60, pair(17) < 60 {
+                    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+                    let maxDay = month == 2 ? (leap ? 29 : 28) : [4,6,9,11].contains(month) ? 30 : 31
+                    guard (1...maxDay).contains(day) else { return nil }
+                    var output = Array(String(1_000_000 + year).utf8)
+                    output.append(contentsOf: date.dropFirst(4).map { bytes[$0] })
+                    output.append(46)
+                    var end = 26
+                    while end > 20 && bytes[end - 1] == 48 { end -= 1 }
+                    output.append(contentsOf: bytes[20..<end])
+                    return String(decoding: output, as: UTF8.self)
+                }
+            }
+        }
+        return key(raw).map(orderedUTC)
+    }
+    private static func orderedUTC(_ key: UTCKey) -> String {
+        let p = key.parts
+        return String(format: "%07d%02d%02d%02d%02d%02d.", 1_000_000 + p[0], p[1], p[2], p[3], p[4], p[5]) + key.fraction
     }
     static func parse(_ text: String) -> Date? {
         guard let k = key(text) else { return nil }; let p = k.parts

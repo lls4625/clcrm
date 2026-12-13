@@ -11,6 +11,16 @@ struct RecordListView: View {
     @State private var loading = false
     @State private var loaded = false
     @State private var requestID = UUID()
+    @State private var displayedQuery: RecordQuery?
+    @State private var displayedRevision: Int?
+    @State private var windowStart = 0
+    @State private var windowAnchors: [Int: Record] = [:]
+    private static let pageSize = 50
+    private static let windowSize = 300
+    private struct Request: Hashable {
+        let query: RecordQuery?
+        let revision: Int
+    }
     @State private var filters = false
     @State private var editor: RecordDestination?
     @State private var saveSegment = false
@@ -27,12 +37,15 @@ struct RecordListView: View {
             }
             if query.table == "opportunities" && query.customer.isEmpty { NavigationLink("销售预测 · 按币种") { ForecastView() } }
             Section(header: Text("共 \(total) 条")) {
+                if windowStart > 0 {
+                    Button("上一页") { Task { await load(previous: true) } }.disabled(loading)
+                }
                 ForEach(rows) { row in
                     NavigationLink { RecordDetailView(table: query.table, id: row.id) } label: { RecordSummary(table: query.table, row: row) }
                 }
                 if loading { ProgressView() }
                 else if loaded && rows.isEmpty { Text("暂无匹配资料").foregroundColor(.secondary) }
-                if rows.count < total { Button("加载更多") { Task { await load(more: true) } }.disabled(loading) }
+                if windowStart + rows.count < total { Button("加载更多") { Task { await load(more: true) } }.disabled(loading) }
             }
         }
         .navigationTitle(title ?? DisplayText.tables[query.table] ?? query.table)
@@ -50,10 +63,11 @@ struct RecordListView: View {
         .sheet(isPresented: $saveSegment) {
             NavigationView { Form { TextField("分群名称", text: $segmentName); Button("保存当前条件") { Task { let epoch = await store.database.generation(); if await store.perform({ try await store.database.saveSegment(name: segmentName, rule: query.segment, lifecycle: query.lifecycle, tag: query.tag, original: nil, expectedEpoch: epoch) }) { saveSegment = false } } } }.navigationTitle("保存分群").toolbar { Button("取消") { saveSegment = false } } }
         }
-        .task { await load(); if query.table == "customers" { do { customFields = try await store.database.customDefinitions("customer") } catch { store.error = error.localizedDescription } } }
-        .onChange(of: query) { _ in if !filters { Task { await load() } } }
-        .onChange(of: filters) { showing in if !showing { Task { await load() } } }
-        .onChange(of: store.change) { _ in Task { await load() } }
+        .task { if query.table == "customers" { do { customFields = try await store.database.customDefinitions("customer") } catch { store.error = error.localizedDescription } } }
+        .task(id: Request(query: filters ? nil : query, revision: store.change)) {
+            guard !filters else { return }
+            await load(debounce: !query.search.isEmpty)
+        }
         .refreshable { await load() }
     }
     private var filterForm: some View {
@@ -109,15 +123,36 @@ struct RecordListView: View {
             }
         }
     }
-    @MainActor private func load(more: Bool = false) async {
-        if more && loading { return }; let token = UUID(); requestID = token; loading = true
+    @MainActor private func load(more: Bool = false, previous: Bool = false, debounce: Bool = false) async {
+        let requested = query, revision = store.change
+        let continuing = more || previous
+        if continuing && (loading || displayedQuery != requested || displayedRevision != revision) { return }
+        let token = UUID(); requestID = token; loading = true
+        defer { if requestID == token { loading = false } }
         do {
-            let result = try await store.database.page(query, offset: more ? rows.count : 0)
-            guard requestID == token else { return }
-            rows = more ? rows + result.items : result.items; total = result.total; loaded = true
-        } catch { if requestID == token { store.error = error.localizedDescription } }
-        if requestID == token { loading = false }
+            if debounce { try await Task.sleep(nanoseconds: 250_000_000) }
+            try Task.checkCancellation()
+            let offset = more ? windowStart + rows.count : previous ? max(0, windowStart - Self.windowSize) : 0
+            let rotated = more && rows.count >= Self.windowSize
+            let cursor = more ? rows.last : previous ? windowAnchors[offset] : nil
+            let result = try await store.database.page(requested, offset: offset,
+                                                       limit: previous ? Self.windowSize : Self.pageSize,
+                                                       after: cursor, knownTotal: continuing ? total : nil)
+            try Task.checkCancellation()
+            guard requestID == token, query == requested, store.change == revision else { return }
+            if rotated, let cursor { windowAnchors[offset] = cursor }
+            if !continuing { windowAnchors = [:] }
+            if rotated || previous || !more {
+                windowStart = offset
+                rows = result.items
+            } else {
+                rows += result.items
+            }
+            total = result.total; loaded = true
+            displayedQuery = requested; displayedRevision = revision
+        } catch is CancellationError { } catch { if requestID == token { store.error = error.localizedDescription } }
     }
+
 }
 
 struct RecordSummary: View {
@@ -185,20 +220,43 @@ struct ReferencePicker: View {
     @State private var total = 0
     @State private var busy = false
     @State private var token = UUID()
+    @State private var windowStart = 0
+    @State private var windowAnchors: [Int: Record] = [:]
+    @State private var renderedSearch = ""
+    @State private var renderedRevision: Int?
+    private struct Request: Hashable { let search: String; let revision: Int }
+    private static let windowSize = 300
+
     var body: some View {
         List {
             if allowNone { Button("明确不选择") { selected = ""; dismiss() } }
+            if windowStart > 0 { Button("上一页") { Task { await load(previous: true) } }.disabled(busy) }
             ForEach(rows) { row in Button { selected = row.id; dismiss() } label: { HStack { RecordSummary(table: table, row: row); Spacer(); if selected == row.id { Image(systemName: "checkmark") } } } }
             if busy { ProgressView() }
-            if rows.count < total { Button("加载更多") { Task { await load(more: true) } }.disabled(busy) }
+            if windowStart + rows.count < total { Button("加载更多") { Task { await load(more: true) } }.disabled(busy) }
         }.navigationTitle(title).searchable(text: $search)
-        .task { await load() }.onChange(of: search) { _ in Task { await load() } }
+        .task(id: Request(search: search, revision: store.change)) { await load(debounce: !search.isEmpty) }
     }
-    @MainActor private func load(more: Bool = false) async {
+    @MainActor private func load(more: Bool = false, previous: Bool = false, debounce: Bool = false) async {
+        let continuing = more || previous, revision = store.change
+        if continuing && (busy || search != renderedSearch || revision != renderedRevision) { return }
         let id = UUID(); token = id; busy = true
+        defer { if token == id { busy = false } }
         var q = RecordQuery(table: table); q.customer = customer; q.search = search; q.enabledOnly = true; q.sort = "name"
-        do { let page = try await store.database.page(q, offset: more ? rows.count : 0); guard token == id else { return }; rows = more ? rows + page.items : page.items; total = page.total }
-        catch { if token == id { store.error = error.localizedDescription } }
-        if token == id { busy = false }
+        do {
+            if debounce { try await Task.sleep(nanoseconds: 250_000_000) }
+            try Task.checkCancellation()
+            let offset = more ? windowStart + rows.count : previous ? max(0, windowStart - Self.windowSize) : 0
+            let rotated = more && rows.count >= Self.windowSize
+            let cursor = more ? rows.last : previous ? windowAnchors[offset] : nil
+            let page = try await store.database.page(q, offset: offset, limit: previous ? Self.windowSize : 50,
+                                                     after: cursor, knownTotal: continuing ? total : nil)
+            try Task.checkCancellation()
+            guard token == id, q.search == search, revision == store.change else { return }
+            if rotated, let cursor { windowAnchors[offset] = cursor }
+            if !continuing { windowAnchors = [:] }
+            if rotated || previous || !more { windowStart = offset; rows = page.items } else { rows += page.items }
+            total = page.total; renderedSearch = search; renderedRevision = revision
+        } catch is CancellationError { } catch { if token == id { store.error = error.localizedDescription } }
     }
 }

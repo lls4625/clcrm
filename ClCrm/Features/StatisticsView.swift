@@ -29,6 +29,7 @@ struct WorkbenchView: View {
                 NavigationLink("统计中心") { StatisticsView() }
             }
         }.navigationTitle(store.t("nav.workbench"))
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $editor) { item in NavigationView { RecordEditor(table: item.table, original: nil) }.navigationViewStyle(.stack) }
         .task { await load() }.onChange(of: store.change) { _ in Task { await load() } }.refreshable { await load() }
     }
@@ -43,6 +44,7 @@ struct WorkbenchView: View {
 }
 
 struct StatisticsView: View {
+    var isTabRoot = false
     @EnvironmentObject var store: CRMStore
     @State private var section = "overview"
     @State private var trend = "contacts"
@@ -84,7 +86,18 @@ struct StatisticsView: View {
                 }
             }
         }.navigationTitle(store.t("nav.statistics"))
-        .toolbar { Button("筛选") { filters = true } }
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button { filters = true } label: {
+                    if isTabRoot {
+                        Label("筛选", systemImage: "line.3.horizontal.decrease.circle")
+                            .labelStyle(.iconOnly)
+                    } else {
+                        Text("筛选")
+                    }
+                }
+            }
+        }
         .sheet(isPresented: $filters) { NavigationView { Form {
             ChoiceField(label: "国家/地区", value: $country, options: [""] + CRMValue.countries)
             ChoiceField(label: "客户类型", value: $party, options: ["", "unspecified", "organization", "individual"])
